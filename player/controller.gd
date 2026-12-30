@@ -23,6 +23,7 @@ var blocked := false
 var coyote_time := 0.0
 var jump_queue := 0.0
 var arm_length := 4.65
+var low_camera := false
 var stand_probe := CapsuleShape3D.new()
 var camera_probe := SphereShape3D.new()
 var lines := ImmediateMesh.new()
@@ -51,6 +52,9 @@ func reset() -> void:
 	jump_queue = 0.0
 	coyote_time = 0.0
 	arm_length = camera_distance
+	state = "Idle"
+	blocked = false
+	low_camera = false
 	pivot.position.y = 1.53
 	controls.clear_input()
 	_camera_step(1.0)
@@ -111,7 +115,7 @@ func _physics_process(delta: float) -> void:
 			state = "Idle"
 	rig.animate(delta, state, speed, velocity.y, capsule.height)
 	_camera_step(delta)
-	outline.visible = controls.show_hitbox
+	outline.visible = controls.show_hitbox and rig.visible
 	if outline.visible:
 		_draw_capsule()
 
@@ -138,10 +142,21 @@ func _resize(delta: float) -> void:
 	hitbox.position.y = 0.5 * h
 
 func _camera_step(delta: float) -> void:
-	var focus := 0.70 if state == "Crouch" else 1.53
+	# The pilot clears a tunnel before the camera does. Keep looking through
+	# its opening until there is room to lift the whole camera arm.
+	if state == "Crouch":
+		low_camera = true
+	elif low_camera:
+		var roof := PhysicsShapeQueryParameters3D.new()
+		roof.shape = camera_probe
+		roof.transform = Transform3D(Basis.IDENTITY,global_position + Vector3.UP*1.53)
+		roof.motion = Vector3.BACK.rotated(Vector3.UP,yaw) * (camera_distance + 0.1)
+		roof.collision_mask = 1
+		low_camera = get_world_3d().direct_space_state.cast_motion(roof)[0] < 1.0
+	var focus := 0.70 if low_camera else 1.53
 	pivot.position.y = minf(lerpf(pivot.position.y, focus, 1.0 - exp(-12 * delta)), capsule.height - 0.20)
 	var tilt := pitch
-	if state == "Crouch" and pitch < 0.0:
+	if low_camera and pitch < 0.0:
 		tilt *= 0.38
 	pivot.rotation = Vector3(tilt, yaw, 0.0)
 	var sweep := PhysicsShapeQueryParameters3D.new()
@@ -154,7 +169,7 @@ func _camera_step(delta: float) -> void:
 	camera.position = Vector3(0, 0, maxf(arm_length - 0.035, 0.06))
 	camera.rotation = Vector3.ZERO
 	camera.fov = lerpf(camera.fov, 66.0 if state == "Run" else 61.0, 1.0 - exp(-6.0 * delta))
-	rig.visible = arm_length > 0.69
+	rig.visible = arm_length > 1.48
 
 func _draw_capsule() -> void:
 	var r := capsule.radius

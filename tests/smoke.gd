@@ -77,7 +77,13 @@ func test() -> void:
 	await frames(24)
 	check(actor.blocked and actor.position.y<0.02 and actor.capsule.height<1.34, "roof prevents standing and jumping")
 	await frames(95)
+	check(actor.arm_length>4.0 and actor.low_camera,"camera stays back as pilot exits low tunnel")
 	check(actor.position.z < -1.8 and not actor.blocked and actor.capsule.height>1.78,"automatic stand on exit")
+	# Move into open space and check that normal camera height returns.
+	actor.position = Vector3(5.75,0.01,-6.3)
+	touch(0,thumb,false)
+	await frames(28)
+	check(not actor.low_camera and actor.pivot.position.y>1.49,"camera rises once clear of roof")
 	tap("reset")
 	await frames(24)
 	actor.position = Vector3(-10.9,0.02,6.7)
