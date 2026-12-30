@@ -1,0 +1,5 @@
+.godot/
+.xogot/
+.DS_Store
+*.tmp
+*.zip
