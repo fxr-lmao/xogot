@@ -4,27 +4,32 @@ const Icons = preload("res://islands/icons.gd")
 const Gate = preload("res://islands/gate.gd")
 const Pack = preload("res://islands/inventory.gd")
 var panels := preload("res://islands/panels.gd").new()
-var map_open := false
-var destination := -1
+var guide_open := false
 var bar_choice := ""
 var paint_id := FREE
 var paint_point := Vector2.ZERO
 var place_request := false
+var key_held := false
+var paused := false
 
 func modal() -> bool:
-	return map_open or super.modal()
+	return guide_open or bag_open or locker.active or paused or (factory and factory.transit>=0)
+
+func _focus_changed(focused: bool) -> void:
+	paused = not focused
+	if not focused and factory:
+		factory.gathering.cancel()
 
 func clear_input(keep_modes := false) -> void:
 	super.clear_input(keep_modes)
-	destination = -1
 	paint_id = FREE
 	place_request = false
 	bar_choice = ""
+	key_held = false
 
 func close_panels() -> void:
 	bag_open = false
-	map_open = false
-	boss_open = false
+	guide_open = false
 	toast_time = 0
 	clear_input(true)
 
@@ -35,130 +40,149 @@ func open_trade() -> void:
 	panels.item = "seed" if pos.x<0 else "wheat"
 
 func _activate(action: String) -> void:
-	if action=="travel":
-		if factory.arena.active:
-			# Travel is also a way to quit a fight. Confirm by picking a destination.
-			factory.arena.cancel_swing()
-		factory.mine.cancel()
-		clear_input(true)
-		overview = false
-		map_open = not map_open
-		toast_time = 0
-	elif action=="view" and factory.zone==factory.HOME:
-		bar_choice = "hand" if factory.home.building else "turf"
-	elif action=="view" and factory.zone==factory.MARKET:
-		open_trade()
-	elif action=="strike" and factory.zone in [factory.HOME,factory.MARKET]:
-		strike_tap = true
-	else:
-		if action=="bag" and not bag_open:
-			panels.page = "Freight" if factory.account.bag.full() else "Items"
-		super._activate(action)
+	match action:
+		"travel","bag","pilot":
+			factory.gathering.cancel()
+			clear_input(true)
+			toast_time = 0
+			if action=="travel":
+				guide_open = not guide_open
+			elif action=="bag":
+				bag_open = not bag_open
+				panels.page = "Items"
+			else:
+				locker.toggle()
+				if not locker.active and factory.dirty:
+					factory._save()
+		"view":
+			if factory.zone==factory.HOME:
+				bar_choice = "hand" if factory.home.building else "turf"
+			else:
+				open_trade()
+		"strike":
+			strike_tap = true
+		_:
+			super._activate(action)
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and factory:
-		var num: int = event.keycode-KEY_1
-		if map_open:
+	if not factory or factory.transit>=0 or paused:
+		return
+	if event is InputEventKey:
+		if event.keycode==KEY_E and not event.pressed:
+			key_held = false
+		if not event.pressed or event.echo or event.keycode==KEY_F:
+			return
+		if guide_open:
 			if event.keycode in [KEY_ESCAPE,KEY_T]:
 				close_panels()
-			elif num>=0 and num<4:
-				destination = num
 			return
 		if event.keycode==KEY_I and (not modal() or bag_open):
 			_activate("bag")
 			return
-		if not modal() and factory.zone==factory.HOME:
-			if num>=0 and num<Pack.BAR.size():
-				bar_choice = Pack.BAR[num]
-				return
-			if event.keycode==KEY_ESCAPE and factory.home.building:
-				bar_choice = "hand"
-				return
+		if not modal():
+			if event.keycode==KEY_E:
+				key_held = true
+			var num: int = event.keycode-KEY_1
+			if factory.zone==factory.HOME:
+				if num>=0 and num<Pack.BAR.size():
+					bar_choice = Pack.BAR[num]
+					return
+				if event.keycode==KEY_ESCAPE and factory.home.building:
+					bar_choice = "hand"
+					return
 	super._input(event)
 
 func bar_rect(i: int) -> Rect2:
-	return Rect2(Vector2(size.x*0.5-264+i*66,size.y-96),Vector2(62,71))
+	return Rect2(Vector2(size.x*0.5-279+i*62,size.y-96),Vector2(58,71))
+
+func aim() -> Vector2:
+	return size*Vector2(0.5,0.51)
 
 func _press(id: int,point: Vector2) -> void:
-	if not factory:
+	if bag_open or guide_open:
+		panels.press(point,guide_open)
 		return
-	if bag_open or map_open:
-		panels.press(point,map_open)
+	if locker.active:
+		locker.press(id,point)
 		return
-	if not modal() and factory.zone in [factory.HOME,factory.MARKET]:
-		var home: bool = factory.zone==factory.HOME
-		if home:
-			for i in range(Pack.BAR.size()):
-				if bar_rect(i).has_point(point):
-					bar_choice = Pack.BAR[i]
-					return
-		if home and factory.home.building:
-			# Leave the joystick and movement buttons free for other fingers.
-			if point.y>105 and point.distance_to(centers.stick)>105 and point.distance_to(centers.jump)>73 and point.distance_to(centers.run)>56 and point.distance_to(centers.duck)>56:
-				if paint_id==FREE and not place_request:
-					paint_id = id
-					paint_point = point
+	if absf(point.y-56)<32:
+		for button in ["travel","bag","pilot"]:
+			if absf(point.x-centers[button].x)<={"travel":70,"bag":86,"pilot":62}[button]:
+				_activate(button)
 				return
-		elif point.distance_to(centers.strike)<=66:
+	if factory.zone==factory.HOME:
+		for i in range(Pack.BAR.size()):
+			if bar_rect(i).has_point(point):
+				bar_choice = Pack.BAR[i]
+				return
+	if point.distance_to(centers.strike)<=66:
+		if strike_id==FREE:
+			strike_id = id
 			_activate("strike")
+		return
+	if factory.home.building and point.distance_to(centers.stick)>102:
+		if _button_press(point) or point.y<100:
 			return
-	super._press(id,point)
+		if paint_id==FREE and view_id==FREE and not place_request:
+			paint_id = id
+			paint_point = point
+		return
+	_movement_press(id,point,true)
 
 func _drag(id: int,point: Vector2,delta: Vector2) -> void:
 	if id==paint_id:
-		paint_point = point
-	elif id!=view_id or not factory.home.building:
+		# A swipe orbits the player and never spends a block on release.
+		if point.distance_to(paint_point)>12:
+			paint_id = FREE
+			view_id = id
+			look += point-paint_point
+	else:
 		super._drag(id,point,delta)
 
 func _release(id: int,point: Vector2,cancelled: bool) -> void:
 	if id==paint_id:
 		paint_id = FREE
-		paint_point = point
-		place_request = not cancelled and point.y>105 and point.y<size.y-102 and not modal()
+		place_request = not cancelled and point.distance_to(paint_point)<=12 and not modal()
 	else:
 		super._release(id,point,cancelled)
 
 func _view_button() -> void:
-	if factory.zone in [factory.HOME,factory.MARKET]:
-		var label := "Trade" if factory.zone==factory.MARKET else ("Done" if factory.home.building else "Build")
-		_plate(centers.view,125,54,GOLD)
-		_text(centers.view,label,19,DARK)
-	else:
-		super._view_button()
+	var label := "Trade" if factory.zone==factory.MARKET else ("Done" if factory.home.building else "Build")
+	_plate(centers.view,125,54,GOLD)
+	_text(centers.view,label,19,DARK)
 
 func _travel_buttons() -> void:
 	var c: Vector2 = centers.travel
 	_plate(c,134,54,MINT)
-	draw_circle(c-Vector2(42,0),12,DARK,false,3,true)
-	draw_arc(c-Vector2(42,0),7,time,time+4.9,24,DARK,2,true)
-	_text(c+Vector2(13,0),"Portals",18,DARK)
+	draw_circle(c-Vector2(40,0),13,DARK,false,2,true)
+	_text(c-Vector2(40,0),"?",18,DARK)
+	_text(c+Vector2(15,0),"Guide",18,DARK)
 	c = centers.bag
 	_plate(c,164,54,DARK)
 	for i in range(4):
 		draw_rect(Rect2(c+Vector2(-64+11*(i%2),-10+11*floori(i/2.0)),Vector2(8,8)),GOLD if i==0 else ICE)
 	_text(c+Vector2(14,0),"Inventory",18)
 
-func _draw_bag() -> void:
-	panels.draw(false)
-
 func _draw() -> void:
 	if not player or not factory or not panels.pack:
 		return
-	if map_open:
-		panels.draw(true)
-		return
-	if factory.zone in [factory.AIRFIELD,factory.HOLLOW]:
-		super._draw()
+	if factory.transit>=0:
+		_crossing()
 		return
 	if locker.active:
 		locker.draw_panel()
 		return
-	if bag_open:
-		_draw_bag()
+	if guide_open or bag_open:
+		panels.draw(guide_open)
 		return
-	_draw_pops(get_viewport().get_camera_3d())
+	if factory.home.building:
+		_edges()
+	_draw_pops(player.camera)
 	_board(Rect2(24,25,264,74),DARK,Color("ffffff44"),19,1)
-	_text(Vector2(156,47),Gate.NAMES[factory.zone],17,MINT)
+	var title: String = Gate.NAMES[factory.zone]
+	if factory.zone==factory.MARKET and factory.village.to_local(player.position).x>10:
+		title = "Sunrise Quarry"
+	_text(Vector2(156,47),title,17,MINT)
 	_text(Vector2(156,76),Economy.money(factory.account.cash),21,GOLD)
 	_toolbar()
 	_mine_tools()
@@ -167,51 +191,89 @@ func _draw() -> void:
 	if show_hitbox:
 		_plate(Vector2(149,142),230,45,DARK)
 		_text(Vector2(149,142),"%s   %.2f m"%[player.state,player.capsule.height],17)
-	elif not factory.home.building:
-		_freight_status()
 	if factory.zone==factory.HOME:
 		_hotbar()
-		if not factory.home.building:
-			_gather_button(factory.home.action)
-	else:
-		_gather_button("Trade")
-	var message_text := toast if toast_time>0 else ""
-	if factory.home.building and factory.home.cursor!=factory.home.NONE:
-		message_text = factory.home.problem(factory.home.cursor,factory.account.bag.selected)
-	if not message_text.is_empty():
-		var w := face.get_string_size(message_text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+42
-		_plate(Vector2(size.x*0.5,139),w,43,DARK)
-		_text(Vector2(size.x*0.5,139),message_text,18,ICE)
+	_action_button()
+	if toast_time>0:
+		var w := face.get_string_size(toast,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+42
+		_plate(Vector2(size.x*0.5,188),w,43,DARK)
+		_text(Vector2(size.x*0.5,188),toast,18,ICE)
 
-func _gather_button(action: String) -> void:
+func _edges() -> void:
+	# Keep the next bridge square visible even when the pilot stands in
+	# front of it. World taps use the same projected point.
+	var home = factory.home
+	for cell in home.grid.edges:
+		var at: Vector3 = home.to_global(Vector3(cell))
+		if at.distance_to(player.position)>home.REACH or player.camera.is_position_behind(at):
+			continue
+		var p: Vector2 = player.camera.unproject_position(at)
+		if p.y<110 or p.y>size.y-149 or p.x<20 or p.x>size.x-20:
+			continue
+		draw_circle(p,11,Color("103442db"),true,-1,true)
+		draw_line(p-Vector2(6,0),p+Vector2(6,0),MINT,2.5,true)
+		draw_line(p-Vector2(0,6),p+Vector2(0,6),MINT,2.5,true)
+
+func _crossing() -> void:
+	# A coloured iris covers the camera cut, then opens onto the exit.
+	var t: float = factory.transit
+	var k := smoothstep(0.0,0.43,minf(t,1.0-t))
+	var c := size*0.5
+	var r := c.length()*k
+	var tint := Color(Gate.COLORS[factory.destination])
+	draw_rect(Rect2(Vector2.ZERO,size),Color("0b1737",k*0.84))
+	draw_circle(c,r+12,Color(tint,k),true,-1,true)
+	draw_circle(c,r,Color("10243d"),true,-1,true)
+	for i in range(24):
+		var a := i*TAU/24+5.4*t
+		var radius := r*(0.34+0.64*fposmod(0.71*i+t*2.3,1.0))
+		draw_arc(c,radius,a,a+0.44,18,Color(tint,k*(0.24+0.15*(i%4))),3+i%5,true)
+	if k>0.55:
+		_text(c,Gate.NAMES[factory.destination],33,Color(ICE,(k-0.55)/0.45))
+
+func _action_button() -> void:
+	var work = factory.gathering
 	var c: Vector2 = centers.strike
+	var action: String = work.action
+	var icon: String = {"Harvest":"wheat","Chop":"log","Mine":"pick","Trade":"seed"}.get(action,"hand")
+	if factory.home.building:
+		icon = factory.account.bag.selected
+		action = "Break" if icon=="remove" else ("Plant" if icon in ["seed","sapling"] else "Place")
+		draw_circle(aim(),7,DARK,false,4,true)
+		draw_circle(aim(),7,MINT if factory.home.border.visible else ICE,false,2,true)
+		draw_circle(aim(),2,ICE,true,-1,true)
 	_button(c,59,DARK)
-	draw_arc(c,56,0,TAU,48,EDGE if action=="" else MINT,3,true)
-	var icon: String = {"Harvest":"wheat","Break":"stone","Chop":"log","Trade":"seed"}.get(action,"hand")
+	draw_arc(c,56,0,TAU,48,MINT if work.progress==0 else EDGE,3,true)
+	if work.progress>0:
+		draw_arc(c,56,-PI/2,TAU*work.progress-PI/2,48,GOLD,7,true)
 	Icons.item(self,c-Vector2(0,11),23,icon)
-	_text(c+Vector2(0,25),action.to_upper() if action!="" else "GATHER",15,MINT if action!="" else ICE)
+	_text(c+Vector2(0,25),action.to_upper(),15,MINT)
+	if action in ["Chop","Mine"]:
+		var desc: String = "Hold   •   "+factory.account.bag.title(work.kind)
+		if work.progress>0:
+			desc = "%d%%"%roundi(work.progress*100)
+		_plate(c-Vector2(10,85),183,33,DARK)
+		_text(c-Vector2(10,85),desc,15,GOLD)
 
 func _hotbar() -> void:
 	var pack = factory.account.bag
 	var home = factory.home
-	var selected: String = pack.selected if home.building else "hand"
-	var desc := "Tap a slot to build or plant"
+	var selected: String = pack.selected
+	var desc := "Follow the path and bridge to the portal"
 	if home.building:
-		desc = pack.title(selected)+"   •   Tap a square"
+		desc = pack.title(selected)+"   •   Tap a square or drag to look"
 		if selected=="remove":
-			desc = "Reclaim   •   Tap a placed piece"
-		elif selected=="seed":
-			desc = "Plant   •   Tap empty grass"
+			desc = "Break   •   Tap a block to collect it"
+		elif selected in ["seed","sapling"]:
+			desc = pack.title(selected)+"   •   Tap empty grass"
 		elif selected in Pack.BLOCKS:
 			desc = pack.title(selected)+"   •   Tap + to extend the edge"
 		if selected!="remove" and pack.amount(selected)==0:
 			desc = "Out of "+pack.title(selected)+"   •   Open Inventory"
-	elif home.focus!=home.NONE:
-		desc = home.action+"   •   Tap the right button or press E"
-	elif not pack.crops.is_empty():
-		var earliest: float = pack.crops.values().min()
-		if earliest>0:
-			desc = "Next wheat in %ds   •   Select seeds to plant"%ceili(earliest)
+	elif factory.gathering.focus!=factory.gathering.NONE:
+		desc = "Tap Harvest" if factory.gathering.action=="Harvest" else "Hold "+factory.gathering.action+" or E"
+	elif player.position.z< -8:
+		desc = "Walk through the gold portal to Kite Island"
 	var label := Vector2(size.x*0.5,size.y-125)
 	_plate(label,face.get_string_size(desc,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+32,36,DARK)
 	_text(label,desc,16,ICE)
@@ -222,5 +284,5 @@ func _hotbar() -> void:
 		_board(slot,Color("215769") if on else DARK,MINT if on else Color("ffffff47"),12,3 if on else 1)
 		Icons.item(self,slot.get_center()+Vector2(0,-5),18,id)
 		_text(slot.position+Vector2(10,12),str(i+1),11,Color("add0db"))
-		var n := str(pack.amount(id)) if id not in ["hand","remove"] else ("Hand" if id=="hand" else "Remove")
+		var n := str(pack.amount(id)) if id not in ["hand","remove"] else ("Hand" if id=="hand" else "Break")
 		_text(slot.get_center()+Vector2(0,22),n,14,GOLD if n!="0" else EDGE)

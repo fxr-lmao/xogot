@@ -86,12 +86,16 @@ func clear_input(keep_modes := false) -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		clear_input()
-		if factory and factory.mine.pilot:
+		_focus_changed(false)
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+		_focus_changed(true)
+
+func _focus_changed(focused: bool) -> void:
+	if factory and factory.mine.pilot:
+		factory.arena.paused = not focused
+		if not focused:
 			factory.mine.cancel()
-			factory.arena.paused = true
 			factory.arena.cancel_swing()
-	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED] and factory:
-		factory.arena.paused = false
 
 func movement() -> Vector2:
 	if modal():
@@ -209,6 +213,21 @@ func _press(id: int, point: Vector2) -> void:
 			strike_id = id
 			_activate("strike")
 		return
+	_movement_press(id,point,not factory.arena.active)
+
+func _movement_press(id: int,point: Vector2,allow_look: bool) -> void:
+	if _button_press(point):
+		return
+	# First touch anchors the stick without moving. Pull beyond the ring
+	# to slide the anchor, then reverse direction without a long dead zone.
+	if stick_id==FREE and point.x<size.x*0.47 and point.y>size.y*0.26:
+		stick_id = id
+		centers.stick = point
+		stick = Vector2.ZERO
+	elif view_id==FREE and allow_look:
+		view_id = id
+
+func _button_press(point: Vector2) -> bool:
 	for action in ["jump","run","duck","hit","sound","view","reset"]:
 		if overview and action in ["jump","run","duck"]:
 			continue
@@ -216,18 +235,11 @@ func _press(id: int, point: Vector2) -> void:
 		if action=="view":
 			if absf(offset.x)<=64 and absf(offset.y)<30:
 				_activate(action)
-				return
+				return true
 		elif offset.length() <= (73 if action=="jump" else (34 if action in ["reset","sound","hit"] else 56)):
 			_activate(action)
-			return
-	# First touch anchors the stick without moving. Pull beyond the ring
-	# to slide the anchor, then reverse direction without a long dead zone.
-	if stick_id==FREE and point.x<size.x*0.47 and point.y>size.y*0.26:
-		stick_id = id
-		centers.stick = point
-		stick = Vector2.ZERO
-	elif view_id==FREE and not factory.arena.active:
-		view_id = id
+			return true
+	return false
 
 func _drag(id: int, point: Vector2, delta: Vector2) -> void:
 	if locker.active:

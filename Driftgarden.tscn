@@ -1,11 +1,60 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
-[ext_resource type="PackedScene" path="res://Skypark.tscn" id="1_base"]
-[ext_resource type="Script" path="res://islands/adventure.gd" id="2_adventure"]
-[ext_resource type="Script" path="res://islands/hud.gd" id="3_controls"]
+[ext_resource type="Script" path="res://islands/adventure.gd" id="1_root"]
+[ext_resource type="Script" path="res://islands/hud.gd" id="6_ui"]
+[ext_resource type="PackedScene" path="res://player/pilot.tscn" id="5_pilot"]
 
-[node name="Driftgarden" instance=ExtResource("1_base")]
-script = ExtResource("2_adventure")
+[sub_resource type="ProceduralSkyMaterial" id="SkyPaint"]
+sky_top_color = Color(0.058, 0.32, 0.71, 1)
+sky_horizon_color = Color(0.81, 0.944, 1, 1)
+sky_curve = 0.36
+ground_bottom_color = Color(0.15, 0.52, 0.78, 1)
+ground_horizon_color = Color(0.81, 0.944, 1, 1)
+sun_angle_max = 6.0
+sun_curve = 0.15
 
-[node name="Controls" parent="HUD" index="0"]
-script = ExtResource("3_controls")
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyPaint")
+
+[sub_resource type="Environment" id="Day"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 2
+ambient_light_sky_contribution = 0.0
+ambient_light_color = Color(0.78, 0.874, 1, 1)
+ambient_light_energy = 0.43
+reflected_light_source = 1
+fog_enabled = true
+fog_light_color = Color(0.72, 0.88, 1, 1)
+fog_density = 0.004
+fog_sky_affect = 0.0
+
+[node name="Driftgarden" type="Node3D"]
+script = ExtResource("1_root")
+
+[node name="Daylight" type="WorldEnvironment" parent="."]
+environment = SubResource("Day")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-49, -38, 0)
+light_color = Color(1, 0.94, 0.816, 1)
+light_energy = 0.69
+shadow_enabled = true
+shadow_bias = 0.035
+shadow_normal_bias = 1.2
+directional_shadow_max_distance = 54.0
+
+[node name="Pilot" parent="." instance=ExtResource("5_pilot")]
+position = Vector3(0, 0.04, 5)
+camera_distance = 5.55
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Controls" type="Control" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("6_ui")

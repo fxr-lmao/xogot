@@ -11,9 +11,9 @@ const NAVY := "23455c"
 const CLOTH := "ffefbb"
 const OAK := "c37644"
 
-static func land(parent: Node3D, market: bool) -> void:
+static func market_land(parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 39 if market else 678
+	rng.seed = 39
 	var terrain := S.joint(parent,Vector3.ZERO,"Terraces")
 	# Wide strips give a continuous walkable top while keeping stepped edges.
 	for z in range(-8,9):
@@ -34,7 +34,7 @@ static func land(parent: Node3D, market: bool) -> void:
 			if absi(x)<=1 and z>=-5 and z<=5 or z==-4 and absi(x)<=6:
 				var w_paver := rng.randf_range(0.68,0.95)
 				S.box(terrain,p+Vector3(0,0.006,0),Vector3(w_paver,0.012,0.87),"edca87" if (x+z)%3 else "e2b875",Vector3(0,rng.randf_range(-5,5),0))
-			elif edge and (not market or absi(x)>6) and z<7:
+			elif edge and absi(x)>6 and z<7:
 				for j in range(3):
 					var blade := p+Vector3(rng.randf_range(-0.43,0.43),0.1,rng.randf_range(-0.43,0.43))
 					S.box(terrain,blade,Vector3(0.062,0.28,0.04),"4c9e4b",Vector3(0,0,rng.randf_range(-30,30)))
@@ -45,9 +45,9 @@ static func land(parent: Node3D, market: bool) -> void:
 	for i in range(3):
 		S.shape(terrain,"cliff",Vector3(0,-2.0-1.6*i,0),Vector3(19-4*i,3.4,16-3*i),["965752","78566a","48476a"][i])
 	S.batch(terrain)
-	_sky(parent,rng,market)
+	sky(parent,rng,true)
 
-static func _sky(parent: Node3D,rng: RandomNumberGenerator, market: bool) -> void:
+static func sky(parent: Node3D,rng: RandomNumberGenerator, market: bool) -> void:
 	var sky := S.joint(parent,Vector3.ZERO,"Skyline")
 	for i in range(14):
 		var angle := TAU*(i+0.45)/14
@@ -161,8 +161,8 @@ static func piece(root: Node3D,kind: String) -> Node3D:
 	return null
 
 static func bazaar(parent: Node3D) -> void:
-	land(parent,true)
-	for i in range(4):
+	market_land(parent)
+	for i in [1,3]:
 		var plant := S.joint(parent,Vector3(-8 if i%2 else 8,0,5 if i<2 else -5))
 		tree(plant,i+1)
 	for i in range(3):
@@ -214,3 +214,82 @@ static func bazaar(parent: Node3D) -> void:
 			S.shape(parent,"pine",at-Vector3.UP*0.29,Vector3(0.49,0.59,0.079),["ffc842","f35e56","69dcb2"][i%3],Vector3(180,0,0))
 		S.box(parent,Vector3(d*7.62,2.56,-1.62),Vector3(0.15,5.12,0.15),BARK)
 	S.batch(parent)
+
+# Rebuild just the edited row. Separate collision spans leave real holes
+# without creating a physics body for every single grass tile.
+static func turf_row(parent: Node3D,z: int,holes: Dictionary) -> Node3D:
+	var row := S.joint(parent,Vector3(0,0,z),"Soil")
+	var width := mini(10,15-absi(z))
+	var first := -width
+	for x in range(-width,width+2):
+		var c := Vector3i(x,0,z)
+		if x>width or holes.has(c):
+			if x>first:
+				S.solid(row,Vector3((first+x-1)*0.5,-0.5,0),Vector3(x-first,1,1))
+			first = x+1
+			continue
+		var p := Vector3(x,0,0)
+		var green: String = ["8acd56","84c753","91d05b"][posmod(x*7+z*z,3)]
+		S.box(row,p-Vector3.UP*0.11,Vector3(1,0.22,1),green)
+		S.box(row,p-Vector3.UP*0.61,Vector3(1,0.78,1),EARTH)
+		if absi(x)==width or absi(z)==8 or absi(x)+absi(z)==15:
+			var depth := 1.5+sin(x*6+z*7)*0.85
+			S.box(row,p-Vector3.UP*(1+depth*0.5),Vector3(0.978,depth,0.978),"67546a")
+			if x!=0 and (x+z)%2==0:
+				S.box(row,p+Vector3(0.14,0.16,0.17),Vector3(0.068,0.32,0.069),"408642")
+				S.box(row,p+Vector3(0.14,0.32,0.17),Vector3(0.21,0.1,0.2),"ffd077")
+		if x==0 and z<=5:
+			S.box(row,p+Vector3.UP*0.006,Vector3(0.85,0.012,0.88),"edca87" if z!=5 else "ffc758")
+		elif posmod(5*x+z,4)==0:
+			S.box(row,p+Vector3(0.21,0.003,0.16),Vector3(0.23,0.006,0.11),"aad879")
+	S.batch(row)
+	return row
+
+static func portal_islet(parent: Node3D) -> void:
+	var root := S.joint(parent,Layout.GATE,"Lantern Rock")
+	for z in range(-4,5):
+		var w := mini(4,7-absi(z))
+		S.solid(root,Vector3(0,-0.55,z),Vector3(2*w+1,1.1,1),EARTH)
+		S.box(root,Vector3(0,-0.09,z),Vector3(2*w+1.02,0.2,1.01),LEAF)
+		if z>0:
+			S.box(root,Vector3(0,0.018,z),Vector3(1.87,0.035,0.92),"edca87")
+	S.shape(root,"cliff",Vector3.DOWN*2.6,Vector3(10,3.6,10),"67546a")
+	for d in [-1,1]:
+		var at := Vector3(d*2.6,0,3)
+		S.box(root,at+Vector3.UP*0.58,Vector3(0.27,1.16,0.27),BARK)
+		S.box(root,at+Vector3.UP*1.12,Vector3(0.57,0.16,0.57),NAVY)
+		M.light(root,at+Vector3.UP*1.49,Vector3(0.36,0.65,0.36),"ffe479")
+		S.shape(root,"pine",at+Vector3.UP*2,Vector3(0.87,0.39,0.87),NAVY)
+		for i in range(4):
+			G.crystal(root,2,Vector3(d*(3.1+0.27*sin(i)),0,-2.6+i*0.57),0.8+0.43*cos(i*2),0.6,Vector3(-12,7,-d*16))
+	S.batch(root)
+
+static func quarry(parent: Node3D) -> void:
+	var yard := S.joint(parent,Vector3.ZERO,"Quarry")
+	# The stone apron starts flush with the market lawn at x = 10.5.
+	S.solid(yard,Vector3(17,-0.66,0),Vector3(13,1.32,11),"6c7084")
+	S.shape(yard,"cliff",Vector3(17,-2.7,0),Vector3(15,4.1,13),"504e6c")
+	for i in range(11):
+		for j in range(13):
+			var tint: String = ["a7abc0","979cb1","bcbac1"][posmod(i*i+3*j+i*j,3)]
+			S.box(yard,Vector3(11+j,-0.038,i-5),Vector3(0.995,0.09,0.995),tint)
+	for i in range(14):
+		var at := Vector3(11.0+0.86*i,0,-5.39)
+		var height := 2.3+1.44*sin(i*2.4)
+		G.stone(yard,at,Vector3(2.4,height*2,2.1),"62687e")
+		G.stone(yard,at+Vector3(0,0,0.48),Vector3(1.78,height,1.91),"82859b")
+		if i%3==0:
+			G.crystal(yard,i%4,at+Vector3.UP*height*0.76,1.05,0.58,Vector3(9,0,24))
+	S.solid(yard,Vector3(17,0.7,-5.25),Vector3(12.85,1.4,1.1))
+	for i in range(12):
+		S.box(yard,Vector3(3.2+i*0.64,0.02,2.3),Vector3(0.5,0.04,1.65),OAK)
+	for d in [-1,1]:
+		S.box(yard,Vector3(6.7,0.051,2.3+d*0.58),Vector3(7.8,0.06,0.1),"48516a")
+		S.solid(yard,Vector3(10,1.72,2.3+d*2.0),Vector3(0.37,3.44,0.37),BARK)
+		M.light(yard,Vector3(9.7,2.55,2.3+d*2.0),Vector3(0.32,0.51,0.37),"ffc850")
+	S.box(yard,Vector3(10,3.44,2.3),Vector3(0.48,0.45,5.65),OAK)
+	var title := M.signboard(yard,Vector3(10,4.2,2.3),"Sunrise Quarry",0.52,CLOTH)
+	title.outline_modulate = Color(NAVY)
+	title.outline_size = 18
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	S.batch(yard)
