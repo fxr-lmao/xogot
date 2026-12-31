@@ -34,10 +34,22 @@ func close_panels() -> void:
 	clear_input(true)
 
 func open_trade() -> void:
-	var pos: Vector3 = factory.village.to_local(player.position)
+	var stall: String = factory.village.vendor()
+	if stall=="":
+		return
 	_activate("bag")
-	panels.page = "Orders" if absf(pos.x)<2.55 else "Items"
-	panels.item = "seed" if pos.x<0 else "wheat"
+	panels.store = stall
+	panels.page = {"orders":"Orders","forge":"Tools"}.get(stall,"Items")
+	var stock: Array = factory.village.SHOPS[stall].stock
+	if not stock.is_empty():
+		panels.item = stock[0]
+	elif stall=="exchange":
+		panels.item = "wheat"
+		for id in Pack.ITEMS:
+			if id!="pick" and factory.account.bag.amount(id)>0:
+				panels.item = id
+				if id=="wheat":
+					break
 
 func _activate(action: String) -> void:
 	match action:
@@ -49,6 +61,7 @@ func _activate(action: String) -> void:
 				guide_open = not guide_open
 			elif action=="bag":
 				bag_open = not bag_open
+				panels.store = ""
 				panels.page = "Items"
 			else:
 				locker.toggle()
@@ -84,8 +97,8 @@ func _input(event: InputEvent) -> void:
 				key_held = true
 			var num: int = event.keycode-KEY_1
 			if factory.zone==factory.HOME:
-				if num>=0 and num<Pack.BAR.size():
-					bar_choice = Pack.BAR[num]
+				if num>=0 and num<factory.account.bag.bar.size():
+					bar_choice = factory.account.bag.bar[num]
 					return
 				if event.keycode==KEY_ESCAPE and factory.home.building:
 					bar_choice = "hand"
@@ -111,11 +124,11 @@ func _press(id: int,point: Vector2) -> void:
 				_activate(button)
 				return
 	if factory.zone==factory.HOME:
-		for i in range(Pack.BAR.size()):
+		for i in range(factory.account.bag.bar.size()):
 			if bar_rect(i).has_point(point):
-				bar_choice = Pack.BAR[i]
+				bar_choice = factory.account.bag.bar[i]
 				return
-	if point.distance_to(centers.strike)<=66:
+	if point.distance_to(centers.strike)<=66 and (factory.zone==factory.HOME or factory.gathering.action!=""):
 		if strike_id==FREE:
 			strike_id = id
 			_activate("strike")
@@ -146,8 +159,15 @@ func _release(id: int,point: Vector2,cancelled: bool) -> void:
 	else:
 		super._release(id,point,cancelled)
 
+func _button_press(point: Vector2) -> bool:
+	if factory.zone==factory.MARKET and absf(point.x-centers.view.x)<=64 and absf(point.y-centers.view.y)<30:
+		return false
+	return super._button_press(point)
+
 func _view_button() -> void:
-	var label := "Trade" if factory.zone==factory.MARKET else ("Done" if factory.home.building else "Build")
+	if factory.zone==factory.MARKET:
+		return
+	var label := "Done" if factory.home.building else "Build"
 	_plate(centers.view,125,54,GOLD)
 	_text(centers.view,label,19,DARK)
 
@@ -156,7 +176,7 @@ func _travel_buttons() -> void:
 	_plate(c,134,54,MINT)
 	draw_circle(c-Vector2(40,0),13,DARK,false,2,true)
 	_text(c-Vector2(40,0),"?",18,DARK)
-	_text(c+Vector2(15,0),"Guide",18,DARK)
+	_text(c+Vector2(15,0),"Map" if factory.zone==factory.MARKET else "Guide",18,DARK)
 	c = centers.bag
 	_plate(c,164,54,DARK)
 	for i in range(4):
@@ -177,11 +197,22 @@ func _draw() -> void:
 		return
 	if factory.home.building:
 		_edges()
+	var work = factory.gathering
+	if not factory.home.building and work.timer_text!="" and not player.camera.is_position_behind(work.timer_point):
+		var at: Vector2 = player.camera.unproject_position(work.timer_point)
+		if at.x>100 and at.x<size.x-160 and at.y>218 and at.y<size.y-162:
+			var w := face.get_string_size(work.timer_text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+24
+			_plate(at,w,33,DARK)
+			_text(at,work.timer_text,16,MINT)
 	_draw_pops(player.camera)
 	_board(Rect2(24,25,264,74),DARK,Color("ffffff44"),19,1)
 	var title: String = Gate.NAMES[factory.zone]
-	if factory.zone==factory.MARKET and factory.village.to_local(player.position).x>10:
-		title = "Sunrise Quarry"
+	if factory.zone==factory.MARKET:
+		var foot: Vector3 = factory.village.to_local(player.position)
+		if foot.x>10 and foot.x<24 and absf(foot.z)<=5.5:
+			title = "Sunrise Quarry"
+		elif foot.x< -12 and foot.z>3:
+			title = "Bloom Orchard"
 	_text(Vector2(156,47),title,17,MINT)
 	_text(Vector2(156,76),Economy.money(factory.account.cash),21,GOLD)
 	_toolbar()
@@ -235,10 +266,25 @@ func _action_button() -> void:
 	var work = factory.gathering
 	var c: Vector2 = centers.strike
 	var action: String = work.action
-	var icon: String = {"Harvest":"wheat","Chop":"log","Mine":"pick","Trade":"seed"}.get(action,"hand")
+	var icon: String = {"Harvest":work.kind,"Chop":"log","Mine":"pick","Trade":"seed","Talk":"hand"}.get(action,"hand")
+	if factory.zone==factory.MARKET:
+		if action=="":
+			return
+		if action=="Trade" or action=="Talk":
+			var market = factory.village
+			var label := ""
+			var stall: String = market.vendor()
+			if action=="Trade" and stall!="":
+				label = market.SHOPS[stall].title
+			elif action=="Talk" and market.friend>=0:
+				label = market.ROUTES[market.friend][0]
+			else:
+				return
+			_plate(c-Vector2(17,86),175,32,DARK)
+			_text(c-Vector2(17,86),label,15,GOLD)
 	if factory.home.building:
 		icon = factory.account.bag.selected
-		action = "Break" if icon=="remove" else ("Plant" if icon in ["seed","sapling"] else "Place")
+		action = "Break" if icon=="remove" else ("Plant" if icon in Pack.Layout.GROW or icon in Pack.Layout.SAPLINGS else "Place")
 		draw_circle(aim(),7,DARK,false,4,true)
 		draw_circle(aim(),7,MINT if factory.home.border.visible else ICE,false,2,true)
 		draw_circle(aim(),2,ICE,true,-1,true)
@@ -264,21 +310,21 @@ func _hotbar() -> void:
 		desc = pack.title(selected)+"   •   Tap a square or drag to look"
 		if selected=="remove":
 			desc = "Break   •   Tap a block to collect it"
-		elif selected in ["seed","sapling"]:
+		elif selected in Pack.Layout.GROW or selected in Pack.Layout.SAPLINGS:
 			desc = pack.title(selected)+"   •   Tap empty grass"
 		elif selected in Pack.BLOCKS:
 			desc = pack.title(selected)+"   •   Tap + to extend the edge"
 		if selected!="remove" and pack.amount(selected)==0:
 			desc = "Out of "+pack.title(selected)+"   •   Open Inventory"
 	elif factory.gathering.focus!=factory.gathering.NONE:
-		desc = "Tap Harvest" if factory.gathering.action=="Harvest" else "Hold "+factory.gathering.action+" or E"
+		desc = "Harvest   •   "+pack.title(factory.gathering.kind) if factory.gathering.action=="Harvest" else "Hold "+factory.gathering.action+" or E"
 	elif player.position.z< -8:
 		desc = "Walk through the gold portal to Kite Island"
 	var label := Vector2(size.x*0.5,size.y-125)
 	_plate(label,face.get_string_size(desc,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+32,36,DARK)
 	_text(label,desc,16,ICE)
-	for i in range(Pack.BAR.size()):
-		var id: String = Pack.BAR[i]
+	for i in range(factory.account.bag.bar.size()):
+		var id: String = factory.account.bag.bar[i]
 		var slot := bar_rect(i)
 		var on := selected==id
 		_board(slot,Color("215769") if on else DARK,MINT if on else Color("ffffff47"),12,3 if on else 1)

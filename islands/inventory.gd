@@ -1,31 +1,42 @@
 extends "res://mining/inventory.gd"
 
-# Keep existing ore counters and tool progress when importing older islands.
-# The other slots store island supplies. No copying between containers.
 const Layout = preload("res://islands/layout.gd")
 const MINERALS := ["aqua","amethyst","sunstone","ruby"]
-const ITEMS := ["pick","log","stone","seed","wheat","turf","plank","brick","lamp","mill","aqua","amethyst","sunstone","ruby","sapling"]
+const ITEMS := [
+	"pick","log","stone","sapling","cherry_pit",
+	"seed","carrot_seed","potato_seed","wheat","carrot",
+	"potato","cherry","turf","plank","brick",
+	"lamp","mill","aqua","amethyst","sunstone","ruby"
+]
 const BAR := ["hand","seed","turf","plank","brick","lamp","mill","remove","sapling"]
 const BLOCKS := ["turf","plank","brick"]
 const PLACED := ["turf","plank","brick","lamp","mill"]
 const NAMES := {
+	"carrot_seed":"Carrot seed","potato_seed":"Potato seed","cherry_pit":"Cherry tree",
+	"carrot":"Carrot","potato":"Potato","cherry":"Cherry",
 	"pick":"Pickaxe","log":"Cedar log","stone":"Stone","seed":"Wheat seed","wheat":"Wheat",
 	"turf":"Grass block","plank":"Cedar plank","brick":"Slate brick","lamp":"Tide lantern",
 	"mill":"Breeze mill","hand":"Gather","remove":"Break","sapling":"Sapling",
 	"aqua":"Aquamarine","amethyst":"Amethyst","sunstone":"Sunstone","ruby":"Ruby"
 }
 const NOTES := {
-	"pick":"Hold Mine at the Kite Island quarry. Upgrade in Tools.",
+	"pick":"Hold Mine at Sunrise Quarry. Visit the forge for upgrades.",
+	"carrot_seed":"Plant on grass. Carrots ripen in 40 seconds.",
+	"potato_seed":"Plant on grass. Potatoes ripen in 55 seconds.",
+	"cherry_pit":"Grows in 3 minutes. Pick 3 cherries every minute without replanting.",
+	"carrot":"Take fresh carrots to the Exchange or fill an order.",
+	"potato":"Sell at the Exchange or save for Pip’s deliveries.",
+	"cherry":"Sweet fruit from your orchard. More will grow on the same tree.",
 	"log":"Gather at a cedar. Cut into planks or make lanterns.",
 	"stone":"Break pale boulders at home. Craft bricks and grass blocks.",
-	"sapling":"Plant on open grass at home. A cedar grows in 36 seconds.",
-	"seed":"Plant on grass. Each crop yields wheat and fresh seed.",
+	"sapling":"Grows in 3 minutes. Chop for 3 logs and 1 or 2 saplings.",
+	"seed":"Ripens in 24 seconds. Harvest for wheat and 0–2 seeds.",
 	"wheat":"Deliver to Pip or sell at the striped market stall.",
 	"turf":"Extend the island at its edge. Supports crops and buildings.",
 	"plank":"Build wooden paths, bridges and walls. Also used for mills.",
 	"brick":"A strong stone building block. Also used for mills.",
 	"lamp":"A glowing lantern made from a crystal. Set it on a block.",
-	"mill":"Harvests and replants ripe wheat within four squares.",
+	"mill":"Harvests crops within four squares and uses one seed to replant.",
 }
 const CRAFT := ["plank","turf","brick","lamp","mill"]
 const COSTS := {
@@ -33,19 +44,24 @@ const COSTS := {
 	"lamp":{"log":1,"aqua":1}, "mill":{"plank":6,"brick":4,"amethyst":1}
 }
 const YIELD_COUNT := {"plank":4,"turf":3,"brick":2,"lamp":1,"mill":1}
-const SELL := {"sapling":5,"log":6,"stone":5,"wheat":18,"seed":2,"turf":3,"plank":2,"brick":3,"lamp":48,"mill":140}
-const BUY := {"sapling":14,"seed":4,"turf":8,"log":16,"stone":12}
+const SELL := {"carrot":25,"potato":36,"cherry":15,"carrot_seed":5,"potato_seed":8,"cherry_pit":75,"sapling":5,"log":6,"stone":5,"wheat":18,"seed":2,"turf":3,"plank":2,"brick":3,"lamp":48,"mill":140}
+const BUY := {"carrot_seed":12,"potato_seed":20,"cherry_pit":160,"sapling":14,"seed":4,"turf":8,"log":16,"stone":12}
 const ORDERS := [
 	["Bakery run",{"wheat":3},95],
+	["Garden soup",{"carrot":2,"potato":2},185],
+	["Cherry pie",{"cherry":3,"wheat":2},155],
 	["Dock repairs",{"plank":8,"brick":4},130],
 	["Beacon festival",{"lamp":2,"wheat":2},220],
 	["Sun tea",{"sunstone":1,"wheat":4},280],
 	["Ruby sails",{"ruby":1,"plank":6},390]
 ]
-var supplies := {"sapling":1,"seed":6,"turf":10,"plank":6}
+var supplies := {"turf":10,"plank":6}
+var bar := BAR.duplicate()
 var jobs := 0
 var builds := {}
-var crops := {Vector3i(2,0,3):0.0,Vector3i(3,0,3):0.0,Vector3i(2,0,2):10.0}
+var crops := {}
+var cherries := {}
+var damage := {}
 var holes := {}
 var trees := {}
 var rocks := {}
@@ -53,6 +69,8 @@ var quarry_timers := {}
 var selected := "hand"
 
 func _init() -> void:
+	for c in [Vector3i(2,0,3),Vector3i(3,0,3),Vector3i(2,0,2)]:
+		crops[c] = {"id":"seed","left":0.0}
 	for c in Layout.TREES:
 		trees[c] = 0.0
 	for c in Layout.ROCKS:
@@ -61,11 +79,22 @@ func _init() -> void:
 func ore_limit(_level: int) -> int:
 	return 9999
 
-func storage_hint() -> String:
-	return "Ore full    •    Open inventory   ›"
+static func seed_count(roll: int) -> int:
+	# A roll is an integer from 0 through 99, including both endpoints.
+	return 0 if roll<5 else (1 if roll<70 else 2)
 
-func first_hint() -> String:
-	return "Open Inventory to craft with this crystal"
+static func sapling_count(roll: int) -> int:
+	return 2 if roll<10 else 1
+
+static func selectable(id: String) -> bool:
+	return id in BAR or id in Layout.GROW or id in Layout.SAPLINGS
+
+func select(id: String) -> void:
+	selected = id
+	if id in Layout.GROW:
+		bar[1] = id
+	elif id in Layout.SAPLINGS:
+		bar[8] = id
 
 func title(id: String) -> String:
 	return TOOLS[tool]+" pick" if id=="pick" else NAMES[id]
@@ -143,7 +172,8 @@ func pack() -> Dictionary:
 	var data := super.pack()
 	data.garden = {"supplies":supplies,"jobs":jobs,
 		"builds":_rows(builds),"crops":_rows(crops),"holes":_rows(holes),
-		"trees":_rows(trees),"rocks":_rows(rocks),"quarry":quarry_timers}
+		"trees":_rows(trees),"rocks":_rows(rocks),"quarry":quarry_timers,
+		"fruit":_rows(cherries),"damage":damage,"slots":[bar[1],bar[8]]}
 	return data
 
 static func whole(n,limit: int) -> bool:
@@ -157,7 +187,7 @@ func restore(data) -> void:
 	if garden.get("supplies") is Dictionary:
 		supplies.clear()
 		for id in SELL:
-			var n = garden.supplies.get(id,0)
+			var n = garden.supplies.get(id)
 			if whole(n,2147483647):
 				supplies[id] = int(n)
 	if whole(garden.get("jobs"),2147483647):
@@ -166,11 +196,6 @@ func restore(data) -> void:
 		holes = Layout.restore_holes(garden.holes)
 	if garden.get("builds") is Array:
 		builds = Layout.restore_blocks(garden.builds,holes)
-		# Refund pieces inside the new portal islet when upgrading older saves.
-		if not garden.has("holes"):
-			for row in garden.builds.slice(0,Layout.MAX_BLOCKS):
-				if Layout._valid(row) and Layout.islet(Vector3i(row[0],row[1],row[2])) and row[3] in PLACED:
-					adjust(row[3],1)
 	if garden.get("crops") is Array:
 		crops = Layout.restore_crops(garden.crops,builds,holes)
 	if garden.get("trees") is Array:
@@ -189,12 +214,21 @@ func restore(data) -> void:
 			var c := Vector3i(row[0],row[1],row[2])
 			if c in Layout.ROCKS and Layout.fertile(c,builds,holes) and not crops.has(c) and not trees.has(c):
 				rocks[c] = true
-	elif garden.get("cooldowns") is Dictionary:
-		# In the first version, cleared home resources were on a respawn timer.
-		for c in Layout.TREES+Layout.ROCKS:
-			if garden.cooldowns.has(str(c.x)+"/"+str(c.z)):
-				trees.erase(c)
-				rocks.erase(c)
+	if garden.get("fruit") is Array:
+		for row in garden.fruit.slice(0,Layout.MAX_TREES):
+			if not Layout._valid(row) or not (row[3] is int or row[3] is float):
+				continue
+			var c := Vector3i(row[0],row[1],row[2])
+			if trees.has(c) and row[3]>=0 and row[3]<=Layout.FRUIT_TIME:
+				cherries[c] = float(row[3])
+	if garden.get("slots") is Array and garden.slots.size()==2:
+		if garden.slots[0] in Layout.GROW and garden.slots[1] in Layout.SAPLINGS:
+			bar[1] = garden.slots[0]
+			bar[8] = garden.slots[1]
+	if garden.get("damage") is Dictionary:
+		for key in garden.damage:
+			if whole(garden.damage[key],9):
+				damage[key] = int(garden.damage[key])
 	if garden.get("quarry") is Dictionary:
 		for key in garden.quarry:
 			var seconds = garden.quarry[key]

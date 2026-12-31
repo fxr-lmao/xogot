@@ -5,8 +5,9 @@ const Pack = preload("res://islands/inventory.gd")
 const Art = preload("res://islands/art.gd")
 const Gate = preload("res://islands/gate.gd")
 const Layout = preload("res://islands/layout.gd")
+const G = preload("res://mining/gems.gd")
 const S = preload("res://world/shapes.gd")
-const SAVE_PATH := "user://driftgarden-v1.json"
+const SAVE_PATH := "user://driftgarden-v2.json"
 const TRANSIT_TIME := 1.18
 enum { HOME, MARKET }
 @onready var pilot = $Pilot
@@ -16,7 +17,7 @@ var save_path := SAVE_PATH
 var chimes := preload("res://tycoon/chimes.gd").new()
 var home := preload("res://islands/garden.gd").new()
 var gathering := preload("res://islands/gathering.gd").new()
-var village := Node3D.new()
+var village := preload("res://islands/market.gd").new()
 var zone := HOME
 var portals := []
 var transit := -1.0
@@ -28,9 +29,8 @@ var default_distance := 5.55
 func _ready() -> void:
 	account.bag = Pack.new()
 	var first := save_path==SAVE_PATH and not FileAccess.file_exists(save_path)
-	if first:
-		_import_progress()
-	elif not save_path.is_empty():
+	# This season starts fresh once. Older save files are never rewritten.
+	if not first and not save_path.is_empty():
 		account.restore(save_path)
 	add_child(chimes)
 	chimes.enabled = account.audio_on
@@ -48,8 +48,7 @@ func _ready() -> void:
 	village.name = "KiteIsland"
 	village.position.x = 320
 	add_child(village)
-	Art.bazaar(village)
-	Art.quarry(village)
+	village.setup(self)
 	_gate(home,Layout.GATE,MARKET,0)
 	_gate(village,Layout.MARKET_GATE,HOME,PI)
 	add_child(gathering)
@@ -57,20 +56,9 @@ func _ready() -> void:
 	village.hide()
 	pilot.spawn = home.to_global(Layout.SPAWN)
 	pilot.reset()
-	ui.message("Follow the path and bridge to the gold portal",5)
+	ui.message("Harvest three wheat   •   Bridge to the gold portal",5)
 	if first:
 		_save()
-
-func _import_progress() -> void:
-	# The first island release used the old project title. On systems
-	# that use it for user://, look alongside this project's directory.
-	var here := ProjectSettings.globalize_path("user://").trim_suffix("/")
-	if here.get_file()=="Driftgarden":
-		var old := here.get_base_dir().path_join("Skypark Tycoon")
-		for name in [SAVE_PATH.get_file(),Economy.SAVE.get_file()]:
-			if account.restore(old.path_join(name)):
-				return
-	account.restore(Economy.SAVE)
 
 func apply_preferences() -> void:
 	pilot.sensitivity = [0.64,1.0,1.45][account.sensitivity]
@@ -117,7 +105,7 @@ func _travel(dt: float) -> void:
 		transit = -1.0
 		ui.clear_input()
 		if zone==MARKET:
-			ui.message("Market ahead    •    Follow the rails right to Sunrise Quarry",4)
+			ui.message("Shops ahead   •   Open Map to explore Kite Island",4)
 
 func _physics_process(dt: float) -> void:
 	_travel(dt)
@@ -125,6 +113,8 @@ func _physics_process(dt: float) -> void:
 		if zone==HOME and not ui.modal():
 			home.set_mode(ui.bar_choice)
 		ui.bar_choice = ""
+	if zone==MARKET:
+		village.advance(dt)
 	home.advance(dt)
 	gathering.advance(dt)
 	if account.audio_on!=ui.sound_on:
@@ -139,6 +129,9 @@ func _physics_process(dt: float) -> void:
 func inventory_action(action: String,id: String) -> void:
 	var pack = account.bag
 	var result := ""
+	if action!="craft" and (zone!=MARKET or not village.allows(action,id)):
+		ui.message("Visit the matching stall on Kite Island")
+		return
 	match action:
 		"craft":
 			if pack.craft(id):
@@ -167,6 +160,38 @@ func inventory_action(action: String,id: String) -> void:
 	ui.message(result)
 	chimes.cue("purchase")
 	_save()
+
+func chip_burst(point: Vector3,kind: String,toward: Vector3) -> void:
+	var index: int = Pack.MINERALS.find(kind)
+	var wood := kind=="log"
+	for i in range(12):
+		var shard: MeshInstance3D
+		var width := randf_range(0.068,0.16)
+		if wood:
+			shard = S.box(self,point,Vector3(width*0.34,width*0.43,width*1.7),"f9b571" if i%2 else "b57140")
+		elif index>=0 and i%3!=0:
+			shard = G.crystal(self,index,point,width*1.85,width)
+		else:
+			shard = G.stone(self,point,Vector3.ONE*width,"aec8df" if i%2 else "687f99")
+		shard.name = "Chip"
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var impulse := toward*1.7+Vector3.FORWARD.rotated(Vector3.UP,i*TAU/12)*randf_range(1.2,2.7)
+		impulse.y = randf_range(1.4,3.8)
+		var spin := Vector3(randf_range(-15,15),randf_range(4,13),randf_range(-8,8))
+		var initial := shard.scale
+		var height := point.y
+		var bounce := (impulse.y+sqrt(impulse.y*impulse.y+36.0*height))/18.0
+		var tween := shard.create_tween()
+		tween.tween_method(func(t: float):
+			var pos := point+impulse*t-Vector3.UP*9.0*t*t
+			if t>bounce:
+				var after := t-bounce
+				pos.y = maxf(0.0,(18.0*bounce-impulse.y)*0.32*after-9.0*after*after)
+			shard.position = pos
+			shard.rotation = spin*t
+			shard.scale = initial*maxf(0.001,1.0-smoothstep(bounce,bounce+0.26,t))
+		,0.0,bounce+0.26,bounce+0.26)
+		tween.tween_callback(shard.queue_free)
 
 func _burst(point: Vector3,tint: Color,count: int) -> void:
 	for i in range(count):

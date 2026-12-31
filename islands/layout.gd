@@ -5,14 +5,17 @@ const LIMIT := 24
 const HEIGHT := 7
 const MAX_BLOCKS := 480
 const MAX_CROPS := 72
-const GROW := 24.0
-const SAPLING_TIME := 36.0
+const GROW := {"seed":24.0,"carrot_seed":40.0,"potato_seed":55.0}
+const PRODUCE := {"seed":"wheat","carrot_seed":"carrot","potato_seed":"potato"}
+const SAPLING_TIME := 180.0
+const FRUIT_TIME := 60.0
+const SAPLINGS := ["sapling","cherry_pit"]
 const MAX_TREES := 24
 const GATE := Vector3(0,0,-22)
-const MARKET_GATE := Vector3(0,0,6)
+const MARKET_GATE := Vector3(0,0,10)
 const SPAWN_TILE := Vector3i(0,0,5)
 const SPAWN := Vector3(0,0.015,5)
-const TREES := [Vector3i(-5,0,3),Vector3i(-7,0,0),Vector3i(7,0,-1),Vector3i(-7,0,6),Vector3i(8,0,4)]
+const TREES := [Vector3i(-5,0,3)]
 const ROCKS := [Vector3i(5,0,1),Vector3i(-5,0,-1),Vector3i(6,0,5),Vector3i(-8,0,4)]
 const SIDES := [Vector3i.LEFT,Vector3i.RIGHT,Vector3i.FORWARD,Vector3i.BACK]
 const SOLID := ["turf","brick","plank"]
@@ -109,9 +112,13 @@ static func restore_blocks(rows: Array,holes: Dictionary) -> Dictionary:
 static func restore_crops(rows: Array,blocks: Dictionary,holes: Dictionary) -> Dictionary:
 	var crops := {}
 	for row in rows.slice(0,MAX_CROPS):
-		if not _valid(row) or not (row[3] is int or row[3] is float):
+		if not _valid(row) or not row[3] is Dictionary:
+			continue
+		var id = row[3].get("id")
+		var left = row[3].get("left")
+		if not GROW.has(id) or not (left is float or left is int):
 			continue
 		var c := Vector3i(row[0],row[1],row[2])
-		if fertile(c,blocks,holes) and row[3]>=0 and row[3]<=GROW:
-			crops[c] = float(row[3])
+		if fertile(c,blocks,holes) and left>=0 and left<=GROW[id]:
+			crops[c] = {"id":id,"left":float(left)}
 	return crops

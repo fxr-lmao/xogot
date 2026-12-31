@@ -53,54 +53,67 @@ func _build(c: Vector3i) -> void:
 	pieces[c] = root
 
 func _stage(c: Vector3i) -> int:
-	return 3-ceili(3.0*pack.crops[c]/Layout.GROW)
+	var crop: Dictionary = pack.crops[c]
+	return 3-ceili(3.0*crop.left/Layout.GROW[crop.id])
 
 func _crop(c: Vector3i) -> void:
 	if fields.has(c):
 		fields[c].queue_free()
 	var root := S.joint(self,Vector3(c),"Grain")
-	Art.crop(root,_stage(c))
+	Art.crop(root,_stage(c),pack.crops[c].id)
 	fields[c] = root
 
 func _tend(dt: float) -> void:
 	game.gathering.grow(dt)
-	for c in pack.crops:
-		if pack.crops[c]>0:
+	for c in pack.crops.keys():
+		var crop: Dictionary = pack.crops[c]
+		if crop.left>0:
 			var previous := _stage(c)
-			pack.crops[c] = maxf(0,pack.crops[c]-dt)
+			crop.left = maxf(0,crop.left-dt)
 			game.dirty = true
 			if previous!=_stage(c):
 				_crop(c)
-		if pack.crops[c]==0:
+		if crop.left==0:
 			for mill in rotors:
 				if Vector3(c).distance_to(Vector3(mill+Vector3i.DOWN))<=4.01:
-					pack.adjust("wheat",1)
-					pack.crops[c] = Layout.GROW
-					_crop(c)
-					game.dirty = true
-					if visible:
-						game.ui.popup(to_global(Vector3(c)+Vector3.UP),"+1 Wheat",Color("ffe374"))
+					harvest(c,true)
 					break
 
-func harvest(c: Vector3i) -> void:
-	if pack.crops.get(c,-1)!=0:
+# Picking, digging up a ripe bed and automatic mills share one drop rule.
+func harvest(c: Vector3i,automatic := false) -> void:
+	if not pack.crops.has(c) or pack.crops[c].left>0:
 		return
-	pack.adjust("wheat",1)
-	pack.adjust("seed",2)
-	pack.crops.erase(c)
-	fields[c].queue_free()
-	fields.erase(c)
+	var seed_id: String = pack.crops[c].id
+	var food: String = Layout.PRODUCE[seed_id]
+	var seeds: int = pack.seed_count(randi_range(0,99))
+	pack.adjust(food,1)
+	pack.adjust(seed_id,seeds)
+	var label: String = "+1 "+pack.title(food)+"    "+["No seeds","+1 seed","+2 seeds"][seeds]
+	if automatic and pack.amount(seed_id)>0:
+		pack.adjust(seed_id,-1)
+		pack.crops[c].left = Layout.GROW[seed_id]
+		_crop(c)
+		label = "+1 "+pack.title(food)+"   •   Replanted"
+	else:
+		pack.crops.erase(c)
+		fields[c].queue_free()
+		fields.erase(c)
+		grid.sync(pack)
 	var at := to_global(Vector3(c))
-	game.ui.popup(at+Vector3.UP*1.4,"+1 Wheat   +2 Seeds",Color("fff4b6"))
-	game.chimes.cue("ore")
-	game._burst(at+Vector3.UP*0.65,Color("a0ea6a"),12)
-	game._save()
+	if visible:
+		game.ui.popup(at+Vector3.UP*1.4,label,Color("fff4b6"))
+	if automatic:
+		game.dirty = true
+	else:
+		game.chimes.cue("ore")
+		game._burst(at+Vector3.UP*0.65,Color("a0ea6a"),12)
+		game._save()
 
 func set_mode(id: String) -> void:
-	if id not in pack.BAR:
+	if not pack.selectable(id):
 		return
 	game.gathering.cancel()
-	pack.selected = id
+	pack.select(id)
 	building = id!="hand"
 	grid.sync(pack)
 	cursor = NONE
@@ -142,7 +155,7 @@ func pick(point: Vector2) -> Vector3i:
 		var base := cell-Vector3i.UP*i
 		if pack.builds.get(base,"") in ["mill","lamp"] or game.gathering.grove.has(base):
 			return base
-	if pack.selected in ["seed","sapling","remove"]:
+	if pack.selected in Layout.GROW or pack.selected in Layout.SAPLINGS or pack.selected=="remove":
 		return cell
 	return cell+Vector3i(normal.round())
 
@@ -153,6 +166,8 @@ func problem(c: Vector3i,id: String) -> String:
 		return "Outside the build area"
 	if Layout.protected(c):
 		return "Keep the portal and spawn clear"
+	if pack.cherries.has(c) and id=="remove":
+		return ""
 	if pack.rocks.has(c) or pack.trees.get(c,-1)==0:
 		return "Choose Hand and hold Chop or Mine"
 	if id=="remove":
@@ -167,10 +182,10 @@ func problem(c: Vector3i,id: String) -> String:
 		return ""
 	if pack.amount(id)<=0:
 		return "Out of "+pack.title(id)+"   •   Open Inventory"
-	if id in ["seed","sapling"]:
-		if id=="seed" and pack.crops.size()>=Layout.MAX_CROPS:
+	if id in Layout.GROW or id in Layout.SAPLINGS:
+		if id in Layout.GROW and pack.crops.size()>=Layout.MAX_CROPS:
 			return "Crop limit reached"
-		if id=="sapling" and pack.trees.size()>=Layout.MAX_TREES:
+		if id in Layout.SAPLINGS and pack.trees.size()>=Layout.MAX_TREES:
 			return "Tree limit reached"
 		if not Layout.fertile(c,pack.builds,pack.holes) or pack.crops.has(c) or pack.trees.has(c):
 			return "Plant on empty grass"
@@ -201,16 +216,16 @@ func place(c: Vector3i) -> void:
 		return
 	if id=="remove":
 		if pack.crops.has(c):
-			if pack.crops[c]==0:
-				pack.adjust("wheat",1)
-				pack.adjust("seed",1)
-			pack.adjust("seed",1)
+			if pack.crops[c].left==0:
+				harvest(c)
+				return
+			pack.adjust(pack.crops[c].id,1)
 			pack.crops.erase(c)
 			fields[c].queue_free()
 			fields.erase(c)
 		elif pack.trees.has(c):
+			pack.adjust("cherry_pit" if pack.cherries.has(c) else "sapling",1)
 			game.gathering.uproot(c)
-			pack.adjust("sapling",1)
 		elif pack.builds.has(c):
 			pack.adjust(pack.builds[c],1)
 			pack.builds.erase(c)
@@ -223,11 +238,11 @@ func place(c: Vector3i) -> void:
 			_redraw_row(c.z)
 	else:
 		pack.adjust(id,-1)
-		if id=="seed":
-			pack.crops[c] = Layout.GROW
+		if id in Layout.GROW:
+			pack.crops[c] = {"id":id,"left":Layout.GROW[id]}
 			_crop(c)
-		elif id=="sapling":
-			game.gathering.plant(c)
+		elif id in Layout.SAPLINGS:
+			game.gathering.plant(c,id)
 		elif id=="turf" and pack.holes.has(c):
 			pack.holes.erase(c)
 			_redraw_row(c.z)

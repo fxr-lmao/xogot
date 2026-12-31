@@ -54,6 +54,25 @@ static func item(ui,c: Vector2,r: float,id: String) -> void:
 			_poly(ui,c,r,[-1,0.46,-0.72,-0.53,0,-0.88,0.75,-0.45,1,0.51,0.23,0.87,-0.72,0.78],"8296b4")
 			_poly(ui,c,r,[-0.72,-0.53,0,-0.88,0.75,-0.45,0.11,-0.07],"c9deec")
 			_poly(ui,c,r,[0.75,-0.45,1,0.51,0.23,0.87,0.11,-0.07],"5e708e")
+		"potato","potato_seed","carrot","carrot_seed":
+			if id.begins_with("potato"):
+				_poly(ui,c,r,[-0.9,0.14,-0.63,-0.67,0.44,-0.82,1,-0.35,0.89,0.53,0.27,0.82,-0.63,0.7],"e7ab59")
+				for d in [-1,1]:
+					ui.draw_circle(c+Vector2(d*0.4,-0.19*d)*r,0.12*r,Color("935439"))
+			else:
+				_poly(ui,c,r,[-0.76,0.96,-0.23,-0.57,0.39,-0.64,0.74,-0.12,0.54,0.35],"ff852e")
+				_poly(ui,c,r,[0.31,-0.39,0.24,-1,0.52,-0.96,0.59,-0.69,0.91,-0.8,1,-0.54,0.64,-0.3],"6fe967")
+			if id.ends_with("_seed"):
+				ui.draw_circle(c+Vector2(0.63,0.63)*r,0.42*r,Color("153b38"))
+				_poly(ui,c+Vector2(0.63,0.63)*r,r,[-0.19,0.22,-0.27,-0.12,0.25,-0.27,0.13,0.14],"aeff89")
+		"cherry","cherry_pit":
+			for d in [-1,1]:
+				ui.draw_line(c+Vector2(d*0.43,0.25)*r,c+Vector2(0.13,-0.84)*r,MINT,0.1*r,true)
+				ui.draw_circle(c+Vector2(d*0.43,0.34)*r,0.47*r,Color("ff5566"),true,-1,true)
+				ui.draw_circle(c+Vector2(d*0.43-0.12,0.21)*r,0.12*r,CREAM,true,-1,true)
+			_poly(ui,c,r,[0.04,-0.76,0.46,-1,0.98,-0.61,0.53,-0.46],"82dc68")
+			if id=="cherry_pit":
+				_poly(ui,c,r,[0,-0.77,-0.66,-1.02,-1,-0.36,-0.36,-0.28],"b2f97f")
 		"sapling":
 			ui.draw_line(c+Vector2.DOWN*r,c+Vector2.UP*r*0.5,Color("de9057"),r*0.29,true)
 			for i in range(3):

@@ -45,11 +45,11 @@ func sync(pack) -> void:
 				c += Vector3i.UP
 				kind = pack.builds[c]
 			if tool=="remove":
-				if not pack.rocks.has(c) and pack.trees.get(c,1)>0:
+				if pack.cherries.has(c) or (not pack.rocks.has(c) and pack.trees.get(c,1)>0):
 					cells[c] = false
 			elif pack.crops.has(c) or pack.rocks.has(c) or pack.trees.has(c):
 				continue
-			elif tool in ["seed","sapling"]:
+			elif tool in L.GROW or tool in L.SAPLINGS:
 				if kind=="turf":
 					cells[c] = false
 			elif kind in L.SOLID and c.y<L.HEIGHT:
