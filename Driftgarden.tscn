@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://Skypark.tscn" id="1_base"]
+[ext_resource type="Script" path="res://islands/adventure.gd" id="2_adventure"]
+[ext_resource type="Script" path="res://islands/hud.gd" id="3_controls"]
+
+[node name="Driftgarden" instance=ExtResource("1_base")]
+script = ExtResource("2_adventure")
+
+[node name="Controls" parent="HUD" index="0"]
+script = ExtResource("3_controls")

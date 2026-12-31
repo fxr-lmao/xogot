@@ -26,8 +26,17 @@ func size() -> int:
 		total += amount
 	return total
 
+func ore_limit(level: int) -> int:
+	return CAPACITY[level]
+
 func full() -> bool:
-	return size() >= CAPACITY[backpack]
+	return size() >= ore_limit(backpack)
+
+func storage_hint() -> String:
+	return "Bag full    •    Open bag   ›"
+
+func first_hint() -> String:
+	return "Open Bag to load your first truck"
 
 func collect(kind: int) -> bool:
 	if full() or kind < 0 or kind >= ORES.size():
@@ -84,7 +93,7 @@ func restore(data) -> void:
 	var total := 0
 	for n in items:
 		total += int(n)
-	if total>CAPACITY[int(data.bag)] or total>data.mined or data.mined<REQUIRED[int(data.tool)]:
+	if total>ore_limit(int(data.bag)) or total>data.mined or data.mined<REQUIRED[int(data.tool)]:
 		return
 	for i in range(items.size()):
 		stock[i] = int(items[i])

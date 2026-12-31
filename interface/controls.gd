@@ -15,7 +15,7 @@ const Kit = preload("res://mining/inventory.gd")
 var bag_open := false
 var boss_open := false
 var boss_request := -1
-var locker := preload("res://interface/locker.gd").new()
+@onready var locker := preload("res://interface/locker.gd").new()
 var strike_id := FREE
 var strike_tap := false
 var travel_requested := false
@@ -583,18 +583,7 @@ func _toolbar() -> void:
 	draw_arc(a+Vector2(0,5),6.5,0,PI,18,col,2.3,true)
 	for side in [-1,1]:
 		draw_line(a+Vector2(6.5*side,-5),a+Vector2(6.5*side,5),col,2.3,true)
-	if factory.mine.active:
-		c = centers.view
-		_plate(c,125,53,Color("ff846a") if factory.arena.active else GOLD)
-		_text(c,"Retreat" if factory.arena.active else "Bosses",18,DARK)
-	else:
-		c = centers.view
-		col = DARK if overview else ICE
-		_plate(c,125,53,MINT if overview else DARK)
-		_text(c+Vector2(13,0),"Back" if overview else "View",18,col)
-		a = c-Vector2(30,0)
-		_line(a,[Vector2(-12,0),Vector2(-6,-6),Vector2(0,-8),Vector2(6,-6),Vector2(12,0),Vector2(6,6),Vector2(0,8),Vector2(-6,6),Vector2(-12,0)],col,2.2)
-		draw_circle(a,3.6,col,true,-1,true)
+	_view_button()
 	c = centers.sound
 	_button(c,27,DARK)
 	draw_colored_polygon(PackedVector2Array([c+Vector2(-12,-5),c+Vector2(-7,-5),c+Vector2(0,-12),c+Vector2(0,12),c+Vector2(-7,5),c+Vector2(-12,5)]),ICE)
@@ -604,6 +593,19 @@ func _toolbar() -> void:
 	else:
 		_line(c,[Vector2(4,-4),Vector2(12,4)],ICE,2.4)
 		_line(c,[Vector2(4,4),Vector2(12,-4)],ICE,2.4)
+
+func _view_button() -> void:
+	var c: Vector2 = centers.view
+	if factory.mine.active:
+		_plate(c,125,53,Color("ff846a") if factory.arena.active else GOLD)
+		_text(c,"Retreat" if factory.arena.active else "Bosses",18,DARK)
+	else:
+		var col := DARK if overview else ICE
+		_plate(c,125,53,MINT if overview else DARK)
+		_text(c+Vector2(13,0),"Back" if overview else "View",18,col)
+		var a := c-Vector2(30,0)
+		_line(a,[Vector2(-12,0),Vector2(-6,-6),Vector2(0,-8),Vector2(6,-6),Vector2(12,0),Vector2(6,6),Vector2(0,8),Vector2(-6,6),Vector2(-12,0)],col,2.2)
+		draw_circle(a,3.6,col,true,-1,true)
 
 func _actions() -> void:
 	var c: Vector2 = centers.jump
@@ -656,6 +658,9 @@ func _mine_tools() -> void:
 		_plate(p+Vector2(d*5,2),3.5,7,Color(suit[5]))
 		draw_circle(p+Vector2(d*16,1),4,Color(suit[1]),true,-1,true)
 	_plate(p+Vector2(0,14),22,5,Color(suit[3]))
+	_travel_buttons()
+
+func _travel_buttons() -> void:
 	var bag = factory.account.bag
 	var travel: Vector2 = centers.travel
 	_plate(travel,134,54,Color("38e0cd"))
@@ -702,7 +707,7 @@ func _mining_hud() -> void:
 		_text(center,"Walk up to a crystal to mine",18)
 	if bag.full() and toast_time<=0:
 		_board(_full_rect(),DARK,GOLD,18)
-		_text(_full_rect().get_center(),"Bag full    •    Open bag   ›",18,GOLD)
+		_text(_full_rect().get_center(),bag.storage_hint(),18,GOLD)
 	elif ready and bag.mined==0 and site.phase<0 and toast_time<=0:
 		_plate(c-Vector2(40,96),207,40,DARK)
 		_text(c-Vector2(40,96),"Hold to swing",18,MINT)
