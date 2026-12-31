@@ -150,7 +150,7 @@ func restore(path: String = SAVE) -> bool:
 	sold = int(data.sold)
 	stars = data.stars.duplicate()
 	audio_on = data.audio
-	bag = Inventory.new()
+	bag = bag.get_script().new()
 	bag.restore(data.get("mining"))
 	truck = Freight.new()
 	truck.restore(data.get("truck"))

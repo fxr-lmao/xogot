@@ -8,16 +8,16 @@ const S = preload("res://world/shapes.gd")
 @onready var ui = $HUD/Controls
 @onready var line = $Production
 @onready var jet = $Freighter
-var arena := preload("res://mining/arena.gd").new()
-var mine := preload("res://mining/mine.gd").new()
+@onready var arena := preload("res://mining/arena.gd").new()
+@onready var mine := preload("res://mining/mine.gd").new()
 var account := Economy.new()
-var vehicle := preload("res://tycoon/truck.gd").new()
+@onready var vehicle := preload("res://tycoon/truck.gd").new()
 var pads := []
-var chimes := Sound.new()
+@onready var chimes := Sound.new()
 var save_path := Economy.SAVE
 var dirty := false
 var autosave := 0.0
-var panorama := Camera3D.new()
+@onready var panorama := Camera3D.new()
 var confetti := []
 var departure := -1.0
 var touring := false
@@ -80,7 +80,7 @@ func _physics_process(dt: float) -> void:
 	mine.advance(dt)
 	if arena.active:
 		arena.advance(dt)
-	pilot.rig.suit.gauge(account.bag.size(),account.bag.CAPACITY[account.bag.backpack])
+	pilot.rig.suit.gauge(account.bag.size(),account.bag.ore_limit(account.bag.backpack))
 	if account.truck.remaining>0:
 		dirty = true
 	line.advance(dt)
@@ -238,7 +238,7 @@ func bag_action(action: String) -> void:
 			if truck.state!=truck.LOADING:
 				ui.message("Wait for the truck to return")
 			else:
-				ui.message("Truck full" if bag.size() else "Bag empty")
+				ui.message("Truck full" if bag.size() else "No ore to load")
 			return
 		ui.message("Loaded %d   •   Send the truck to start processing"%moved,2.0)
 	elif action=="send":
