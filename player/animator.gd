@@ -26,7 +26,8 @@ var impact := 0.0
 
 func _ready() -> void:
 	waist = S.joint(self, Vector3.ZERO, "Spine")
-	S.oval(waist, Vector3(0, 0.07, 0), Vector3(0.48, 0.29, 0.37), NAVY)
+	S.oval(waist, Vector3(0, 0.07, 0), Vector3(0.461, 0.248, 0.345), NAVY)
+	S.box(waist, Vector3(0,0.074,0.157), Vector3(0.168,0.067,0.033), BOOT)
 	S.oval(waist, Vector3(0, 0.30, 0), Vector3(0.55, 0.57, 0.42), SUN)
 	S.tube(waist, Vector3(0, 0.10, 0), Vector3(0.48, 0.08, 0.39), BOOT)
 	S.box(waist, Vector3(0, 0.105, -0.20), Vector3(0.14, 0.07, 0.035), WHITE)
@@ -92,37 +93,52 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 	var blend := 1.0 - exp(-18.0 * dt)
 	pace = lerpf(pace, clampf(speed / 1.35, 0, 1), blend)
 	sprint = lerpf(sprint, 1.0 if state == "Run" else 0.0, blend)
-	squat = lerpf(squat, 1.0 if state == "Crouch" else 0.0, blend)
+	# Follow the shrinking capsule and ease into the pose at both ends.
+	var lowering := 1.0 - smoothstep(1.22,1.77,height)
+	var crouch_target := lowering if state == "Crouch" or (squat>0.01 and state!="Jump") else 0.0
+	squat = lerpf(squat,crouch_target,1.0-exp(-28.0*dt))
 	tuck = lerpf(tuck, 1.0 if state == "Jump" else 0.0, blend)
 	impact = move_toward(impact, 0.0, dt * 0.72)
-	var stride := 0.33 + sprint * 0.136 - squat * 0.136
+	var stride := 0.33 + sprint * 0.136 - squat * 0.121
 	step += minf(speed, 8.0) * dt * PI / (2.0 * stride) * (1.0 - tuck)
 	var swing := sin(step) * pace * (1.0 - tuck)
-	var bob := (0.025 + sprint * 0.04) * absf(sin(step)) * pace * (1 - tuck)
-	var lean := 0.035 + 0.125 * pace + 0.20 * sprint + 0.68 * squat + 0.27 * tuck + impact
-	var head_y := height - 0.31 - bob - 0.009 * (1.0 + sin(clock * 2.8)) - impact
-	var hip_y := maxf(0.268, head_y - 0.79 * cos(lean))
-	var hip_z := 0.298 * squat + 0.092 * sprint + 0.05 * tuck
-	waist.position = Vector3(0.028 * swing, hip_y, hip_z)
-	waist.rotation = Vector3(-lean, 0.13 * swing, 0.035 * swing)
-	helmet.rotation = Vector3(lean * 0.92, -swing * 0.1 + (1 - pace) * 0.09 * sin(clock * 1.6), 0.0)
+	var bob := (0.026 + sprint*0.04 - squat*0.01)*absf(sin(step))*pace*(1-tuck)
+	var lean := lerpf(0.035+0.125*pace+0.20*sprint,0.674+pace*0.064,squat)+0.27*tuck+impact
+	var head_y := height-0.31-bob-0.009*(1.0+sin(clock*2.8))-impact
+	# Keep the visor level and the hips behind the planted foot. The neck
+	# retracts into the collar so the pilot does not fold in half.
+	helmet.position.y = 0.80-0.069*squat
+	var hip_y := maxf(0.255,head_y-helmet.position.y*cos(lean))
+	var hip_z := 0.196*squat+0.092*sprint+0.05*tuck
+	var brace := (1.0-pace)*squat
+	var weight := 0.028*swing + 0.037*brace + squat*0.038*swing
+	waist.position = Vector3(weight,hip_y,hip_z)
+	waist.rotation = Vector3(-lean,0.13*swing-0.21*brace,0.035*swing+0.04*brace)
+	helmet.rotation = Vector3(lean*0.95,0.20*brace-swing*0.1+(1-pace)*0.09*sin(clock*1.6),0.0)
 	for i in range(2):
-		var side := float(2 * i - 1)
-		var lift := maxf(0, cos(step) * side) * pace * (1.0 - tuck)
-		var air := clampf(vy / 8.0, -1, 1)
-		var foot_y := 0.094 + lift * (0.155 + 0.20 * sprint - 0.08 * squat) + tuck * (0.084 - side * 0.052)
-		var foot_z := -swing * stride * side + tuck * (0.086 + side * (0.19 + air * 0.046))
-		var hip := Vector3(0.13 * side, hip_y, hip_z)
-		var ankle := Vector3((0.13 + 0.05 * squat) * side, foot_y, foot_z)
-		_place_leg(i, hip, ankle)
-		arms[i].rotation = Vector3(lean - 0.21 - swing * side * (0.56 + 0.46 * sprint) + tuck * side * 0.79, 0.0, side * (0.11 + 0.66 * tuck + squat * 0.22))
-		elbows[i].rotation.x = 0.32 + 0.26 * pace + 0.81 * sprint + 0.78 * squat + 0.49 * tuck
+		var side := float(2*i-1)
+		var lift := maxf(0,cos(step)*side)*pace*(1.0-tuck)
+		var air := clampf(vy/8.0,-1,1)
+		var heel := (0.088*brace if i==1 else 0.0)+lift*squat*0.062
+		var foot_y := 0.094+lift*(0.155+0.2*sprint-0.093*squat)+tuck*(0.084-side*0.052)+heel
+		var foot_z := -swing*stride*side+tuck*(0.086+side*(0.19+air*0.046))+0.214*side*brace
+		var hip := Vector3(0.13*side+weight*0.62,hip_y,hip_z)
+		var ankle := Vector3((0.13+0.066*squat)*side,foot_y,foot_z)
+		_place_leg(i,hip,ankle)
+		boots[i].rotation = Vector3(-0.25*tuck-heel*5.0,-side*squat*0.18,0)
+		var arm := -0.21-swing*side*(0.56+0.46*sprint)+tuck*side*0.79
+		var reach := -0.44+side*0.3*brace-side*swing*0.49
+		arms[i].rotation = Vector3(lean+lerpf(arm,reach,squat),side*squat*0.19,side*(0.11+0.66*tuck+0.143*squat))
+		elbows[i].rotation.x = lerpf(0.32+0.26*pace+0.81*sprint+0.49*tuck,1.39+side*0.26*brace,squat)
 
 func _place_leg(i: int, hip: Vector3, ankle: Vector3) -> void:
 	# Two-link IK. Solve the knee along the forward perpendicular bisector.
 	var leg := ankle - hip
 	var forward := Vector3(0, -leg.z, leg.y).normalized()
 	var bend := sqrt(maxf(0.0, 0.34 * 0.34 - leg.length_squared() * 0.25))
+	var out := Vector3.RIGHT * float(2*i-1)
+	var lateral := out.slide(leg.normalized()).normalized()
+	forward = (forward + lateral*squat*0.42).normalized()
 	var knee := (ankle + hip) * 0.5 + forward * bend
 	_segment(thighs[i], hip, knee)
 	_segment(shins[i], knee, ankle)

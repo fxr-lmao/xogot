@@ -1,0 +1,40 @@
+extends Node
+# Short synthesised cues stored in memory. No audio asset downloads.
+const RATE := 22050
+var voices := {}
+var enabled := true
+
+func _ready() -> void:
+	_voice("purchase",[523.25,659.26,783.99,1046.50],0.063,-12)
+	_voice("income",[987.77,1318.51],0.037,-24)
+	_voice("denied",[246.94,196.0],0.062,-16)
+	_voice("star",[783.99,1174.66],0.072,-13)
+	_voice("flight",[392.0,523.25,659.26,783.99,1046.50,1318.51,1567.98],0.104,-12)
+
+func _voice(key: String, notes: Array, seconds: float, volume: float) -> void:
+	var wave := AudioStreamWAV.new()
+	wave.mix_rate = RATE
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	var bytes := PackedByteArray()
+	var count := int(RATE*(notes.size()+1.0)*seconds)
+	bytes.resize(count*2)
+	for n in range(count):
+		var t := n/float(RATE)
+		var amp := 0.0
+		for k in range(notes.size()):
+			var u := t-k*seconds
+			if u<0 or u>2.0*seconds:
+				continue
+			var angle: float = TAU*notes[k]*u
+			amp += (sin(angle)+0.17*sin(angle*2.0))*minf(1,u*330)*pow(1-u/(2.0*seconds),2)
+		bytes.encode_s16(n*2,int(amp*18600))
+	wave.data = bytes
+	var player := AudioStreamPlayer.new()
+	player.volume_db = volume
+	player.stream = wave
+	add_child(player)
+	voices[key] = player
+
+func cue(key: String) -> void:
+	if enabled:
+		voices[key].play()

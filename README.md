@@ -1,66 +1,74 @@
-# Skypark
+# Skypark Tycoon
 
-A third-person playground on a floating airfield. Collect eight stars, try the obstacle course or build a path across the island. Everything runs locally in Godot 4 with GDScript. The project uses the Mobile renderer and has no plug-ins or external asset dependencies.
+A third-person airport tycoon for Xogot on iPad and Godot 4. Build a cargo operation on a floating island. The twelfth upgrade clears your cargo jet for takeoff. The line keeps earning after departure.
 
-## Play on iPad with Xogot
+## Open on iPad
 
-1. Get the project ZIP. On GitHub choose **Code → Download ZIP**.
-2. Open **Files → Downloads** and tap the ZIP once. Look inside the extracted folder for `project.godot`.
-3. Copy the **whole folder** containing that file into **On My iPad → Xogot**. If that location is missing, open Xogot once and return to Files.
-4. Reopen Xogot, select **Skypark** in the project manager, let the first import finish and press **▶ Play Project**. The main scene is already set to `Skypark.tscn`.
+1. Download the project ZIP. On GitHub use **Code → Download ZIP**.
+2. Tap the ZIP in **Files → Downloads**. Find the extracted folder that directly contains `project.godot`.
+3. Copy that whole folder to **On My iPad → Xogot**. Keep the original Skypark project in a different folder.
+4. Reopen Xogot. Select **Skypark Tycoon**, let the first import finish and tap **▶ Play Project**. The starting scene is `Skypark.tscn`.
 
-If the project is missing, check that the path looks like `Xogot/Skypark/project.godot` or `Xogot/xogot-main/project.godot` and restart Xogot. See [Xogot’s import guide](https://docs.xogot.com/documentation/xogot/getting-started/) or [its Git guide](https://docs.xogot.com/documentation/xogot/working-with-source-control/) for more options.
+See [Xogot’s import guide](https://docs.xogot.com/documentation/xogot/getting-started/) for details.
 
-## Controls
+## First flight
 
-| Action | Touch | Keyboard and mouse |
+1. Walk diagonally left onto **Dropper I**. The first green switch is free.
+2. Tap **View** to see the conveyor. A blue crate pays $10 when it reaches Dispatch. The green rate in the wallet estimates steady production after transit.
+3. Four deliveries cover **Dropper II**. Red switches turn green at the exact price. Step onto a green switch to buy once. If you waited on a red switch, step off and back on.
+4. Try the cyan gate. The first two cargo types now sell for $20 and $30. The gold and plasma gates multiply them again.
+5. Follow the twelve progress marks under the wallet. You can collect eight optional $5 stars around the airfield while the factory runs. Try riding the main conveyor and ducking under the scanners.
+
+### Controls
+
+| Action | Touch | Keyboard or mouse |
 | --- | --- | --- |
-| Walk | Drag the left stick | WASD or arrow keys |
-| Look around | Swipe open space | Drag with the left mouse button |
+| Walk | Touch the lower left and drag. The stick follows your thumb. | WASD or arrow keys |
+| Orbit | Swipe on the right | Drag with the left mouse button |
 | Run | Tap Run to toggle | Hold Shift |
 | Jump | Tap Jump while upright | Space |
-| Crouch or crouch-walk | Tap Crouch to toggle | Hold C or Ctrl |
-| Inspect collision | Tap Hitbox | H |
-| Build | Toggle Build and tap flat ground or a purple block | B, then click |
-| Erase | Toggle Erase in build mode and tap your block | E, then click |
-| Return to start | Tap the round arrow | R |
+| Crouch | Tap Crouch to toggle. Move to crouch-walk. | Hold C or Ctrl |
+| Factory camera | Tap View. Move or tap Back to return. | V |
+| Show the collision capsule | Tap Hitbox | H |
+| Toggle sound | Tap the speaker | M |
+| Respawn at the runway | Tap the round arrow | R |
 
-Run and Crouch are toggles on the touchscreen, so a single thumb is free for jumping or swiping. Turning crouch off inside the orange tunnel queues standing until there is enough space. The reset arrow preserves placed blocks and collected stars. Stopping the game clears both. The course itself stays intact in build mode.
+Switching out of crouch under the orange roof queues standing until you clear the exit. Respawning keeps progress. The main belt also carries the character.
 
-## First things to try
+## Upgrade paths
 
-- Run down the centerline, jump over the arrows and grab the first star.
-- Walk into the orange arch on the right. Switch on **Hitbox**, crouch, then tap Crouch again halfway through. Watch the capsule stay low until you clear the roof.
-- Jump from the wooden crates onto the tunnel roof. Try the three turquoise pads on the opposite side.
-- Turn the camera around to find the ramp behind the starting point.
-- Place purple blocks in steps. Tap the top to stack or the side to extend. Each block is 1 m wide. The sandbox supports up to 180 placed blocks and protects the spawn area.
+The four switch positions stay fixed from left to right. Each purchase reveals the next item in that column. A completed switch disappears.
 
-## Customize the project
+| Track | First | Second | Third |
+| --- | --- | --- | --- |
+| Cargo | Dropper I · Free | Heavy dropper · $320 | Twin cargo · $5,400 |
+| Freight | Dropper II · $40 | Priority freight · $1,600 | Air freight · $48,000 |
+| Processing | Upgrader ×2 · $120 | Gold press ×2 · $1,100 | Plasma gate ×3 · $12,500 |
+| Speed | Fast belt · $240 | Super belt · $3,600 | Hyper belt · $24,000 |
 
-Open `Skypark.tscn` and select **Pilot** to edit walking speed, run speed, crouch speed, jump speed or camera distance in the inspector. Move the nodes under **Course** and **Stars** to change the layout. The obstacle shapes are generated when each scene loads. Reopen the scene after editing a pad's dimensions to refresh its editor preview.
+The blue, mint and orange droppers produce $10, $15 and $30 crates every two seconds at base speed. Twin cargo doubles the value of new crates. Each speed upgrade multiplies belt speed and drop frequency by 1.5. Each installed gate processes a passing parcel once. The two freight upgrades each double the dispatch payout. Priority freight also opens a second conveyor carrying paid parcels to air cargo. No extra cash is credited at the end of this belt.
 
-| Pose | Capsule height | Default horizontal speed |
-| --- | --- | --- |
-| Idle | 1.86 m | 0 |
-| Walk | 1.80 m | 3.2 m/s |
-| Run | 1.70 m | 7.2 m/s |
-| Jump | 1.53 m | Carries horizontal velocity |
-| Crouch | 1.22 m | Up to 1.9 m/s |
+Cash, purchases, bonus stars, sound preference and delivery count save on the device in `user://freight-v1.json`. The game writes purchases immediately and periodically saves income. Cargo in transit restarts on launch. Production only runs while the game is active.
 
-The pilot has a physics capsule with a fixed 0.35 m radius. Its height changes smoothly from a foot-level origin. The cyan overlay reads that same capsule. The helmet, boots and arms are animated parts, so extremities can extend beyond the simplified collider.
+## Editing
 
-- `player/controller.gd` handles movement, jumping, headroom checks, the collision overlay and camera obstruction.
-- `player/animator.gd` builds the pilot and poses the limbs using stride distance, two-segment leg IK and a landing bend.
-- `interface/controls.gd` handles multi-touch and draws the HUD.
-- `world/game.gd` handles the stars and block placement. The other scripts in `world/` build the level, props and flyby.
+The project uses GDScript, the Mobile renderer and procedural geometry. No third-party plug-ins or asset packs are required.
 
-## Test
+- Select **Pilot** in `Skypark.tscn` to adjust speed, jump velocity and camera distance. Move course props or stars directly in the scene tree.
+- Change prices, upgrade order and multipliers in `tycoon/economy.gd`. Keep purchase IDs stable when changing their effects.
+- `tycoon/line.gd` advances the belts and reusable cargo pool. `tycoon/machines.gd` defines the machinery, lights and conveyor shader.
+- `tycoon/switch.gd` handles pressure plates and footfall detection. `interface/controls.gd` draws labels and manages separate touch IDs.
+- `player/animator.gd` controls stride, knee placement, landing and crouch transitions. `player/controller.gd` changes the capsule from 1.86 m standing to 1.80 m walking, 1.70 m running, 1.53 m airborne and 1.22 m crouched.
+- `world/game.gd` connects the systems. `world/freighter.gd` handles the cargo aircraft, and `tycoon/chimes.gd` synthesizes the sound cues.
 
-Run the following from the project directory on a computer with Godot 4 installed.
+### Tests
+
+Run these commands from the project folder on a computer with Godot 4.8. Both test suites use isolated saves and return a nonzero exit code if a check fails.
 
 ```sh
 godot --headless --editor --import
 godot --headless --fixed-fps 60 --script tests/smoke.gd
+godot --headless --fixed-fps 60 --script tests/factory.gd
 ```
 
-The tests use the actual project scene and physics, with simulated touch events. A failed check exits with code 1. Development checks used Godot 4.8 on Linux. Visual checks used the Compatibility renderer. iPad hardware and Metal rendering have not been tested.
+The movement suite injects simulated multi-touch events and runs the real physics scene. The factory suite advances production without granting test money, buys all twelve upgrades, checks parcel payouts and verifies save restoration. Development tests used Linux Godot 4.8 and desktop Compatibility rendering. iPad hardware and Metal rendering remain unverified.

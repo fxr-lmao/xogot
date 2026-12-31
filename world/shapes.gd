@@ -67,7 +67,7 @@ static func oval(parent: Node, pos: Vector3, size: Vector3, color: String, angle
 static func tube(parent: Node, pos: Vector3, size: Vector3, color: String, angles := Vector3.ZERO) -> MeshInstance3D:
 	return shape(parent, "tube", pos, size, color, angles)
 
-static func solid(parent: Node3D, pos: Vector3, size: Vector3, color := "", angles := Vector3.ZERO) -> void:
+static func solid(parent: Node3D, pos: Vector3, size: Vector3, color := "", angles := Vector3.ZERO) -> StaticBody3D:
 	if not color.is_empty():
 		box(parent, pos, size, color, angles)
 	var wall := StaticBody3D.new()
@@ -79,6 +79,7 @@ static func solid(parent: Node3D, pos: Vector3, size: Vector3, color := "", angl
 	hull.size = size
 	collider.shape = hull
 	wall.add_child(collider)
+	return wall
 
 static func batch(parent: Node3D, shadows := true) -> void:
 	var groups := {}

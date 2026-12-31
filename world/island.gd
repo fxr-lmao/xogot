@@ -13,6 +13,7 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	rng.seed = 4201
 	_airfield()
+	_apron()
 	_edge()
 	S.batch(self)
 	var sky := S.joint(self, Vector3.ZERO, "Skyline")
@@ -52,7 +53,7 @@ func _airfield() -> void:
 			continue
 		var tint: String = ["84c95d","60aa6b","94d768"][i%3]
 		S.shape(self, "hex", Vector3(x,0.007,z), Vector3(rng.randf_range(0.18,0.68),0.01,rng.randf_range(0.15,0.65)), tint)
-		if i%4 == 0 and absf(x)>9.5:
+		if i%4 == 0 and absf(x)>13.2:
 			for side in [-1,1]:
 				S.box(self,Vector3(x+side*0.06,0.085,z),Vector3(0.064,0.22,0.045),"42996b",Vector3(0,0,-side*25))
 			S.shape(self,"rock",Vector3(x,0.22,z),Vector3.ONE*0.131, MILK if i%8 else LEMON)
@@ -88,7 +89,7 @@ func _edge() -> void:
 			var w := rng.randf_range(0.36,1.2)
 			S.shape(self,"rock",Vector3(x,0.18*w,z),Vector3(1.35,0.95,1.14)*w,"90a696",Vector3(0,i*34,0))
 			S.solid(self,Vector3(x,0.268*w,z),Vector3(0.93,0.534,0.83)*w)
-	for base in [Vector3(3.3,0,6.7), Vector3(-3.3,0,6.7), Vector3(3.3,0,-8), Vector3(-3.3,0,-8)]:
+	for base in [Vector3(8.4,0,6.2), Vector3(-8.4,0,6.2), Vector3(9.1,0,-5.2), Vector3(-9.1,0,-5.2)]:
 		S.box(self,base+Vector3.UP*0.036,Vector3(0.44,0.072,0.44), INK)
 		S.shape(self,"pine",base+Vector3.UP*0.295,Vector3(0.38,0.51,0.38),RED)
 		S.tube(self,base+Vector3.UP*0.28,Vector3(0.206,0.08,0.206),MILK)
@@ -118,7 +119,7 @@ func _sky(parent: Node3D) -> void:
 		loc.y = rng.randf_range(6.0,26.0) if i%2 else rng.randf_range(-27,-9)
 		var k := rng.randf_range(0.60,1.7)
 		for j in range(-2,3):
-			var thick: float = (3-abs(j))*1.95
+			var thick: float = (3-abs(j))*1.72
 			var puff := Vector3(j*3.45,thick*0.28,rng.randf_range(-1,1)).rotated(Vector3.UP,angle)
 			S.shape(parent,"rock",loc+puff*k, Vector3(7,thick+rng.randf(),6)*k,"fffdf6")
 
@@ -130,3 +131,33 @@ func _windmill(parent: Node3D, pos: Vector3) -> void:
 		var a := 120.0*i+25
 		S.box(parent,hub+Vector3.UP.rotated(Vector3.BACK,deg_to_rad(a))*2.9,Vector3(0.44,5.8,0.24),MILK,Vector3(0,0,a))
 		S.box(parent,hub+Vector3.UP.rotated(Vector3.BACK,deg_to_rad(a))*5.75,Vector3(0.44,0.66,0.25),RED,Vector3(0,0,a))
+
+func _apron() -> void:
+	# Painted apron and brass inlays share the original ground collision.
+	S.box(self,Vector3(0,-0.086,-4.53),Vector3(25.6,0.205,24.84),"637991")
+	for i in range(-4,5):
+		for j in range(-5,3):
+			var pos := Vector3(i*2.8,0.018,j*3.07)
+			S.box(self,pos,Vector3(2.772,0.008,3.036),"92a6b4" if (i+j)%2==0 else "8fa2b0")
+	for side in [-1,1]:
+		S.box(self,Vector3(12.49*side,0.025,-4.53),Vector3(0.11,0.005,24.78),MILK)
+		S.box(self,Vector3(9.27*side,0.026,0),Vector3(0.078,0.006,5.05),LEMON)
+		S.box(self,Vector3(0,0.026,2.47*side),Vector3(18.55,0.006,0.091),LEMON)
+		for k in range(10):
+			S.box(self,Vector3(side*(0.36+k*0.79),0.026,7.44),Vector3(0.39,0.006,0.245),MILK,Vector3(0,26,0))
+		for k in range(6):
+			S.box(self,Vector3(side*10.31,0.026,-4.2+k*1.09),Vector3(0.62,0.006,0.298),MILK)
+	# Container stacks with corner rails and corrugated sides.
+	for i in range(3):
+		for side in [-1,1]:
+			var p := Vector3(side*(11.63 if i!=1 else 9.55),0.98+1.97*(i/2),-8.1 if side==1 else -4.6)
+			if side == -1 and i==1:
+				continue
+			var color: String = ["f95b32","ffac24","1376ad"][i]
+			S.solid(self,p,Vector3(1.91,1.93,4.1),color)
+			for sign_x in [-1,1]:
+				for n in range(9):
+					S.box(self,p+Vector3(sign_x*0.96,0,n*0.44-1.73),Vector3(0.059,1.77,0.153),color)
+				S.box(self,p+Vector3(sign_x*0.411,0,2.1),Vector3(0.078,1.72,0.086),MILK)
+				for sign_z in [-1,1]:
+					S.box(self,p+Vector3(0,0.899*sign_x,sign_z*2.04),Vector3(1.95,0.12,0.12),INK)

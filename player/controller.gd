@@ -17,13 +17,14 @@ var controls
 var state := "Idle"
 var speed := 0.0
 var yaw := 0.0
-var pitch := -0.25
+var pitch := -0.47
 var spawn: Vector3
 var blocked := false
 var coyote_time := 0.0
 var jump_queue := 0.0
 var arm_length := 4.65
 var low_camera := false
+var camera_duck := 0.0
 var stand_probe := CapsuleShape3D.new()
 var camera_probe := SphereShape3D.new()
 var lines := ImmediateMesh.new()
@@ -48,7 +49,7 @@ func reset() -> void:
 	velocity = Vector3.ZERO
 	rig.rotation.y = 0.0
 	yaw = 0.0
-	pitch = -0.25
+	pitch = -0.47
 	jump_queue = 0.0
 	coyote_time = 0.0
 	arm_length = camera_distance
@@ -105,7 +106,10 @@ func _physics_process(delta: float) -> void:
 	_resize(delta)
 	var previous_y := velocity.y
 	move_and_slide()
-	speed = Vector2(get_real_velocity().x, get_real_velocity().z).length()
+	var relative_motion := get_real_velocity() - get_platform_velocity()
+	speed = Vector2(relative_motion.x,relative_motion.z).length()
+	if movement.is_zero_approx() and velocity.length_squared()<0.001:
+		speed = 0.0
 	var landed := is_on_floor() and not grounded and previous_y < -2.0
 	if landed:
 		rig.land(-previous_y)
@@ -135,7 +139,8 @@ func _fits(h: float) -> bool:
 
 func _resize(delta: float) -> void:
 	var goal := float(HEIGHT[state])
-	var h := move_toward(capsule.height, goal, delta * 5.6)
+	var rate := 3.2 if state == "Crouch" or capsule.height<1.51 else 5.6
+	var h := move_toward(capsule.height, goal, delta * rate)
 	if h > capsule.height and not _fits(h):
 		return
 	capsule.height = h
@@ -155,9 +160,8 @@ func _camera_step(delta: float) -> void:
 		low_camera = get_world_3d().direct_space_state.cast_motion(roof)[0] < 1.0
 	var focus := 0.70 if low_camera else 1.53
 	pivot.position.y = minf(lerpf(pivot.position.y, focus, 1.0 - exp(-12 * delta)), capsule.height - 0.20)
-	var tilt := pitch
-	if low_camera and pitch < 0.0:
-		tilt *= 0.38
+	camera_duck = lerpf(camera_duck,1.0 if low_camera else 0.0,1-exp(-14.0*delta))
+	var tilt := lerpf(pitch,maxf(pitch*0.28,-0.078),camera_duck) if pitch<0 else pitch
 	pivot.rotation = Vector3(tilt, yaw, 0.0)
 	var sweep := PhysicsShapeQueryParameters3D.new()
 	sweep.shape = camera_probe
@@ -167,9 +171,9 @@ func _camera_step(delta: float) -> void:
 	var safe := get_world_3d().direct_space_state.cast_motion(sweep)[0] * camera_distance
 	arm_length = minf(safe, lerpf(arm_length, camera_distance, 1.0 - exp(-8.0 * delta)))
 	camera.position = Vector3(0, 0, maxf(arm_length - 0.035, 0.06))
-	camera.rotation = Vector3.ZERO
+	camera.rotation = Vector3(0.112*(1.0-camera_duck)*smoothstep(1.55,4.0,arm_length),0,0)
 	camera.fov = lerpf(camera.fov, 66.0 if state == "Run" else 61.0, 1.0 - exp(-6.0 * delta))
-	rig.visible = arm_length > 1.48
+	rig.visible = arm_length > 1.48 or controls != null and controls.overview
 
 func _draw_capsule() -> void:
 	var r := capsule.radius
