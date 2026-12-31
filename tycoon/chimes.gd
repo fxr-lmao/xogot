@@ -2,7 +2,12 @@ extends Node
 # Short synthesised cues stored in memory. No audio asset downloads.
 const RATE := 22050
 var voices := {}
-var enabled := true
+var enabled := true:
+	set(value):
+		enabled = value
+		if not value:
+			for voice in voices.values():
+				voice.stop()
 
 func _ready() -> void:
 	_voice("purchase",[523.25,659.26,783.99,1046.50],0.063,-12)
@@ -11,6 +16,8 @@ func _ready() -> void:
 	_voice("star",[783.99,1174.66],0.072,-13)
 	_voice("flight",[392.0,523.25,659.26,783.99,1046.50,1318.51,1567.98],0.104,-12)
 	_voice("ore",[830.61,1244.51,1661.22],0.059,-16)
+	_motion("launch",true)
+	_motion("land",false)
 	_impact()
 
 func _voice(key: String, notes: Array, seconds: float, volume: float) -> void:
@@ -63,3 +70,30 @@ func _impact() -> void:
 	player.stream = wave
 	add_child(player)
 	voices["pick"] = player
+
+
+func _motion(key: String, lift: bool) -> void:
+	var wave := AudioStreamWAV.new()
+	wave.mix_rate = RATE
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 945
+	var filtered := 0.0
+	var data := PackedByteArray()
+	var duration := 0.23 if lift else 0.128
+	var samples := int(RATE*duration)
+	data.resize(samples*2)
+	for n in range(samples):
+		var t := n/float(RATE)
+		var u := t/duration
+		filtered = lerpf(filtered,noise.randf_range(-1.0,1.0),0.19)
+		var hiss := filtered*sin(PI*u)
+		var tone := sin(TAU*(176*t+661*t*t))*0.25
+		var sample := (hiss+tone)*sin(PI*u) if lift else (filtered+sin(TAU*(146*t-392*t*t))*0.67)*exp(-u*6.2)
+		data.encode_s16(2*n,int(clampf(sample,-1,1)*21000))
+	wave.data = data
+	var voice := AudioStreamPlayer.new()
+	voice.stream = wave
+	voice.volume_db = -16 if lift else -14
+	add_child(voice)
+	voices[key] = voice

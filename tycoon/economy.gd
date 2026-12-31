@@ -40,6 +40,15 @@ var cash := 0
 var stars := []
 var audio_on := true
 var sold := 0
+var style := 0
+var sensitivity := 1
+var zoom := 1
+var veins := []
+
+static func _option(value, upper: int, fallback: int) -> int:
+	if (value is int or value is float) and value>=0 and value<=upper and value==floor(value):
+		return int(value)
+	return fallback
 
 func offer(lane: int) -> Array:
 	if levels[lane] >= LANES[lane].size():
@@ -87,7 +96,8 @@ func store(path: String = SAVE) -> bool:
 	if not file:
 		return false
 	file.store_string(JSON.stringify({"version":1,"levels":levels,"cash":cash,
-		"stars":stars,"audio":audio_on,"sold":sold,"mining":bag.pack()}))
+		"stars":stars,"audio":audio_on,"sold":sold,"mining":bag.pack(),
+		"style":style,"sensitivity":sensitivity,"zoom":zoom,"veins":veins}))
 	file.flush()
 	var success := file.get_error() == OK
 	file.close()
@@ -127,4 +137,8 @@ func restore(path: String = SAVE) -> bool:
 	audio_on = data.audio
 	bag = Inventory.new()
 	bag.restore(data.get("mining"))
+	style = _option(data.get("style"),preload("res://player/suit.gd").PALETTES.size()-1,0)
+	sensitivity = _option(data.get("sensitivity"),2,1)
+	zoom = _option(data.get("zoom"),2,1)
+	veins = data.veins if data.get("veins") is Array else []
 	return true

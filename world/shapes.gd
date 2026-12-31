@@ -71,9 +71,11 @@ static func solid(parent: Node3D, pos: Vector3, size: Vector3, color := "", angl
 	if not color.is_empty():
 		box(parent, pos, size, color, angles)
 	var wall := StaticBody3D.new()
-	parent.add_child(wall)
+	# Position before entering the tree so the first physics tick sees
+	# the final collider, including during a mine teleport or purchase.
 	wall.position = pos
 	wall.rotation_degrees = angles
+	parent.add_child(wall)
 	var collider := CollisionShape3D.new()
 	var hull := BoxShape3D.new()
 	hull.size = size

@@ -156,5 +156,13 @@ func test() -> void:
 	tap("duck")
 	await frames(26)
 	check(actor.rig.boots[1].position.z-actor.rig.boots[0].position.z>0.32 and actor.rig.squat>0.92,"staggered crouch stance")
+	# The fixed-rate physics test can finish before the real-time audio
+	# mixer. Let any final landing cue finish before releasing the scene.
+	var deadline := Time.get_ticks_msec()+1200
+	for voice in game.chimes.voices.values():
+		while voice.playing and Time.get_ticks_msec()<deadline:
+			await process_frame
+	game.free()
+	await process_frame
 	print("Failures = ",failed)
 	quit(1 if failed else 0)

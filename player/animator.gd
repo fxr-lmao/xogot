@@ -4,11 +4,7 @@ extends Node3D
 # The rig faces -Z. Poses blend in real time and the gait tracks distance
 # travelled so the boots stop cycling against a wall.
 const S = preload("res://world/shapes.gd")
-const NAVY := "172940"
-const BOOT := "243d55"
-const SUN := "ff9621"
-const WHITE := "fff9e9"
-const SEA := "26d6cb"
+var suit := preload("res://player/suit.gd").new()
 var waist: Node3D
 var helmet: Node3D
 var arms: Array[Node3D] = []
@@ -42,70 +38,27 @@ func equip(level: int) -> void:
 
 func _ready() -> void:
 	waist = S.joint(self, Vector3.ZERO, "Spine")
-	S.oval(waist, Vector3(0, 0.07, 0), Vector3(0.461, 0.248, 0.345), NAVY)
-	S.box(waist, Vector3(0,0.074,0.157), Vector3(0.168,0.067,0.033), BOOT)
-	S.oval(waist, Vector3(0, 0.30, 0), Vector3(0.55, 0.57, 0.42), SUN)
-	S.tube(waist, Vector3(0, 0.10, 0), Vector3(0.48, 0.08, 0.39), BOOT)
-	S.box(waist, Vector3(0, 0.105, -0.20), Vector3(0.14, 0.07, 0.035), WHITE)
-	S.box(waist, Vector3(0, 0.31, -0.2), Vector3(0.026, 0.34, 0.02), NAVY)
-	S.tube(waist, Vector3(0, 0.52, 0), Vector3(0.46, 0.115, 0.40), "f75a31")
-	# Compact flight pack, safety stripe and an instrument light.
-	S.box(waist, Vector3(0, 0.30, 0.224), Vector3(0.37, 0.39, 0.18), NAVY)
-	S.box(waist, Vector3(0, 0.31, 0.322), Vector3(0.30, 0.27, 0.047), BOOT)
-	S.box(waist, Vector3(0, 0.38, 0.349), Vector3(0.21, 0.044, 0.012), SEA)
-	for side in [-1, 1]:
-		S.box(waist, Vector3(0.048 * side, 0.25, 0.35), Vector3(0.11, 0.036, 0.014), WHITE, Vector3(0, 0, side * 26))
-		S.box(waist, Vector3(0.15 * side, 0.37, -0.16), Vector3(0.048, 0.29, 0.055), BOOT)
-	_build_helmet()
-	for side in [-1, 1]:
-		_build_side(side)
-	animate(0.0, "Idle", 0.0, 0.0, 1.86)
-
-func _build_helmet() -> void:
-	helmet = S.joint(waist, Vector3(0, 0.80, 0), "Helmet")
-	S.oval(helmet, Vector3.ZERO, Vector3(0.66, 0.61, 0.64), WHITE)
-	S.oval(helmet, Vector3(0, 0.001, 0), Vector3(0.23, 0.626, 0.651), "118da4")
-	S.oval(helmet, Vector3(0, 0.002, 0), Vector3(0.063, 0.635, 0.656), WHITE)
-	S.oval(helmet, Vector3(0, -0.02, -0.128), Vector3(0.64, 0.435, 0.48), NAVY)
-	S.oval(helmet, Vector3(0, -0.006, -0.16), Vector3(0.614, 0.366, 0.45), "11516d")
-	S.oval(helmet, Vector3(-0.102, 0.064, -0.36), Vector3(0.107, 0.039, 0.024), "96ecf2", Vector3(0, 16, 11))
-	for side in [-1, 1]:
-		S.tube(helmet, Vector3(0.305 * side, -0.019, 0), Vector3(0.22, 0.092, 0.22), NAVY, Vector3(0, 0, 90))
-		S.tube(helmet, Vector3(0.355 * side, -0.019, 0), Vector3(0.158, 0.032, 0.158), SUN, Vector3(0, 0, 90))
-		S.tube(helmet, Vector3(0.376 * side, -0.019, 0), Vector3(0.082, 0.016, 0.082), WHITE, Vector3(0, 0, 90))
-	S.box(helmet, Vector3(0, -0.041, 0.315), Vector3(0.22, 0.082, 0.032), NAVY)
-	for i in range(-1, 2):
-		S.box(helmet, Vector3(i * 0.053, -0.041, 0.335), Vector3(0.035, 0.032, 0.012), SEA)
-
-func _build_side(side: int) -> void:
-	var arm := S.joint(waist, Vector3(0.288 * side, 0.425, 0), "Shoulder")
-	arms.append(arm)
-	S.oval(arm, Vector3(0, -0.102, 0), Vector3(0.20, 0.33, 0.212), SUN)
-	S.tube(arm, Vector3(0, -0.119, 0), Vector3(0.204, 0.055, 0.217), WHITE)
-	var elbow := S.joint(arm, Vector3(0, -0.235, 0), "Elbow")
-	elbows.append(elbow)
-	S.oval(elbow, Vector3(0, -0.084, 0), Vector3(0.183, 0.30, 0.192), SUN)
-	S.tube(elbow, Vector3(0, -0.17, 0), Vector3(0.188, 0.075, 0.19), NAVY)
-	S.oval(elbow, Vector3(0, -0.254, 0), Vector3(0.19, 0.207, 0.2), BOOT)
-	var thigh := S.joint(self, Vector3.ZERO, "Thigh")
-	thighs.append(thigh)
-	S.oval(thigh, Vector3(0, -0.156, 0), Vector3(0.231, 0.467, 0.242), BOOT)
-	var shin := S.joint(self, Vector3.ZERO, "Shin")
-	shins.append(shin)
-	S.oval(shin, Vector3(0, -0.165, 0), Vector3(0.187, 0.393, 0.199), NAVY)
-	S.oval(shin, Vector3(0, -0.029, -0.053), Vector3(0.182, 0.185, 0.143), BOOT)
-	S.tube(shin, Vector3(0, -0.236, 0), Vector3(0.179, 0.054, 0.199), SEA)
-	var boot := S.joint(self, Vector3.ZERO, "Boot")
-	boots.append(boot)
-	S.oval(boot, Vector3(0, 0.001, -0.044), Vector3(0.224, 0.201, 0.358), NAVY)
-	S.box(boot, Vector3(0, -0.062, -0.047), Vector3(0.219, 0.061, 0.336), WHITE)
-	S.box(boot, Vector3(0, -0.012, 0.104), Vector3(0.133, 0.056, 0.032), SUN)
+	suit.build_body(waist)
+	helmet = S.joint(waist,Vector3(0,0.80,0),"Helmet")
+	suit.build_helmet(helmet)
+	for i in range(2):
+		var side := 2*i-1
+		var arm := S.joint(waist,Vector3(0.301*side,0.421,0),"Shoulder")
+		var elbow := S.joint(arm,Vector3(0,-0.235,0),"Elbow")
+		arms.append(arm)
+		elbows.append(elbow)
+		thighs.append(S.joint(self,Vector3.ZERO,"Thigh"))
+		shins.append(S.joint(self,Vector3.ZERO,"Shin"))
+		boots.append(S.joint(self,Vector3.ZERO,"Boot"))
+		suit.build_side(i,arm,elbow,thighs[i],shins[i],boots[i])
+	animate(0.0,"Idle",0.0,0.0,1.86)
 
 func land(drop_speed: float) -> void:
 	impact = clampf(drop_speed * 0.015, 0.0, 0.16)
 
 func animate(dt: float, state: String, speed: float, vy: float, height: float) -> void:
 	clock += dt
+	suit.animate(clock,speed,tuck,squat,vy,impact,equipped>=0)
 	var blend := 1.0 - exp(-18.0 * dt)
 	pace = lerpf(pace, clampf(speed / 1.35, 0, 1), blend)
 	sprint = lerpf(sprint, 1.0 if state == "Run" else 0.0, blend)
@@ -119,11 +72,11 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 	step += minf(speed, 8.0) * dt * PI / (2.0 * stride) * (1.0 - tuck)
 	var swing := sin(step) * pace * (1.0 - tuck)
 	var bob := (0.026 + sprint*0.04 - squat*0.01)*absf(sin(step))*pace*(1-tuck)
-	var lean := lerpf(0.035+0.125*pace+0.20*sprint,0.674+pace*0.064,squat)+0.27*tuck+impact
-	var head_y := height-0.31-bob-0.009*(1.0+sin(clock*2.8))-impact
+	var lean := lerpf(0.035+0.125*pace+0.20*sprint,0.59+pace*0.044,squat)+0.27*tuck+impact
+	var head_y := height-0.323-bob-0.009*(1.0+sin(clock*2.8))-impact
 	# Keep the visor level and the hips behind the planted foot. The neck
 	# retracts into the collar so the pilot does not fold in half.
-	helmet.position.y = 0.80-0.069*squat
+	helmet.position.y = 0.80-0.10*squat
 	var hip_y := maxf(0.255,head_y-helmet.position.y*cos(lean))
 	# Plant the feet, wind up, drive the shoulder down at contact, then
 	# follow through. The strike lands at 56% of the swing cycle.
@@ -131,7 +84,7 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 	var hit := smoothstep(0.34,0.56,swing_phase)*(1.0-smoothstep(0.64,1.0,swing_phase))
 	lean += 0.39*hit-0.13*wind
 	hip_y -= 0.09*hit
-	var hip_z := 0.196*squat+0.092*sprint+0.05*tuck
+	var hip_z := 0.152*squat+0.092*sprint+0.05*tuck
 	var brace := (1.0-pace)*squat
 	var weight := 0.028*swing + 0.037*brace + squat*0.038*swing
 	waist.position = Vector3(weight,hip_y,hip_z)
@@ -141,7 +94,7 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 		var side := float(2*i-1)
 		var lift := maxf(0,cos(step)*side)*pace*(1.0-tuck)
 		var air := clampf(vy/8.0,-1,1)
-		var heel := (0.088*brace if i==1 else 0.0)+lift*squat*0.062
+		var heel := (0.067*brace if i==1 else 0.0)+lift*squat*0.062
 		var foot_y := 0.094+lift*(0.155+0.2*sprint-0.093*squat)+tuck*(0.084-side*0.052)+heel
 		var foot_z := -swing*stride*side+tuck*(0.086+side*(0.19+air*0.046))+0.214*side*brace-0.117*side*(hit+wind)
 		var hip := Vector3(0.13*side+weight*0.62,hip_y,hip_z)
@@ -157,11 +110,11 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 		var exertion := wind+hit
 		arms[0].rotation.x += 0.83*wind-0.63*hit
 		elbows[0].rotation.x += 0.67*exertion
-		arms[1].rotation = Vector3(lean+0.19+wind*1.45+hit*0.85-0.28*swing,-0.11,0.24+wind*0.21)
+		arms[1].rotation = Vector3(lean+0.19+wind*1.45+hit*0.85-0.28*swing-0.38*squat,-0.11,0.24+wind*0.21+0.24*squat)
 		elbows[1].rotation.x = 0.77+0.32*wind-0.64*hit
 		# Lock the grip to the animated glove, pivot the wrist independently.
 		tool.position = waist.transform*arms[1].transform*elbows[1].transform*Vector3(0,-0.254,0)
-		tool.rotation = Vector3(0.93+1.49*wind-0.68*hit-0.26*swing,-0.42+0.57*hit+0.54*wind,-0.19+0.15*hit)
+		tool.rotation = Vector3(0.93+1.49*wind-0.68*hit-0.26*swing+0.29*squat,-0.42+0.57*hit+0.54*wind-0.32*squat,-0.19+0.15*hit)
 
 func _place_leg(i: int, hip: Vector3, ankle: Vector3) -> void:
 	# Two-link IK. Solve the knee along the forward perpendicular bisector.
@@ -172,6 +125,8 @@ func _place_leg(i: int, hip: Vector3, ankle: Vector3) -> void:
 	var lateral := out.slide(leg.normalized()).normalized()
 	forward = (forward + lateral*squat*0.42).normalized()
 	var knee := (ankle + hip) * 0.5 + forward * bend
+	# Pad clearance for the trailing leg on deep crouches.
+	knee.y = maxf(knee.y,0.123)
 	_segment(thighs[i], hip, knee)
 	_segment(shins[i], knee, ankle)
 	boots[i].position = ankle

@@ -20,6 +20,8 @@ var confetti := []
 var departure := -1.0
 var touring := false
 var message_delay := 0.0
+var confirmed_pad
+var confirmed_key := ""
 
 func _ready() -> void:
 	if not save_path.is_empty():
@@ -30,8 +32,11 @@ func _ready() -> void:
 	ui.factory = self
 	ui.sound_on = account.audio_on
 	pilot.controls = ui
+	pilot.took_off.connect(func(): chimes.cue("launch"))
+	pilot.landed_hard.connect(_landed)
 	add_child(mine)
 	mine.setup(self)
+	apply_preferences()
 	add_child(panorama)
 	panorama.position = Vector3(0,13.5,19.8)
 	panorama.fov = 53.0
@@ -51,15 +56,20 @@ func _ready() -> void:
 	line.processed.connect(_processed)
 	refresh()
 
+func apply_preferences() -> void:
+	mine.camera_preferences()
+	pilot.rig.suit.set_palette(account.style)
+
 func refresh() -> void:
 	for pad in pads:
 		pad.sync(account)
 
 func _physics_process(dt: float) -> void:
-	if ui.travel_requested:
+	if ui.travel_requested and not ui.modal():
 		ui.travel_requested = false
 		mine.travel()
 	mine.advance(dt)
+	pilot.rig.suit.gauge(account.bag.size(),account.bag.CAPACITY[account.bag.backpack])
 	line.advance(dt)
 	if departure>=0:
 		departure -= dt
@@ -84,12 +94,19 @@ func _physics_process(dt: float) -> void:
 		if pad.visible:
 			var gap := Vector2(pad.position.x-pilot.position.x,pad.position.z-pilot.position.z).length()
 			foot_height = maxf(foot_height,(1.0-smoothstep(0.85,1.38,gap))*0.222)
-		if pad.entered(pilot):
+		if pad.entered(pilot) and not ui.modal():
 			_buy(pad)
+	# A waiting player can explicitly buy the offer they saw. Check it
+	# again in physics in case they moved or the offer already changed.
+	if confirmed_pad:
+		if confirmed_pad==standing_pad() and confirmed_pad.affordable and confirmed_key==confirmed_pad.offer[0]:
+			_buy(confirmed_pad)
+		confirmed_pad = null
+		confirmed_key = ""
 	pilot.rig.position.y = maxf(0,foot_height-maxf(0,pilot.position.y))
 	var chest: Vector3 = pilot.global_position + Vector3.UP*pilot.capsule.height*0.5
 	for item in $Stars.get_children():
-		if item.taken:
+		if item.taken or ui.modal():
 			continue
 		var offset: Vector3 = item.global_position-chest
 		if absf(offset.y)<pilot.capsule.height*0.5+0.12 and Vector2(offset.x,offset.z).length()<0.78:
@@ -105,6 +122,20 @@ func _physics_process(dt: float) -> void:
 		_save()
 	message_delay = maxf(0,message_delay-dt)
 	_particles(dt)
+
+func standing_pad():
+	if mine.active or ui.modal() or ui.overview or ui.respawn or ui.travel_requested or ui.jump or not pilot.is_on_floor():
+		return null
+	for pad in pads:
+		if pad.visible and pad.occupied and pilot.position.distance_to(pad.position)<=Switch.RADIUS:
+			return pad
+	return null
+
+func confirm_purchase() -> void:
+	var pad = standing_pad()
+	if pad and pad.affordable and ui.toast_time<=0:
+		confirmed_pad = pad
+		confirmed_key = pad.offer[0]
 
 func _buy(pad) -> void:
 	var item: Array = pad.offer
@@ -132,7 +163,7 @@ func _delivered(value: int, point: Vector3) -> void:
 	ui.cash_flash = 1.0
 	if mine.active:
 		return
-	ui.popup(point,"+"+Economy.money(value),Color("51ffac"))
+	ui.delivery_popup(point,value)
 	if message_delay<=0:
 		chimes.cue("income")
 		message_delay = 0.29
@@ -150,6 +181,19 @@ func _burst(at: Vector3, tint: Color, count: int) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var v := Vector3(randf_range(-1.9,1.9),randf_range(2.2,5.4),randf_range(-1.8,1.8))
 		confetti.append({"part":part,"v":v,"life":0.88 if count>8 else 0.37})
+
+func _landed(point: Vector3) -> void:
+	chimes.cue("land")
+	# Use the bounded effects list and fade these puffs before they
+	# fall through the surface. No rigid bodies or decal accumulation.
+	for i in range(9):
+		if confetti.size()>=96:
+			break
+		var out := Vector3.FORWARD.rotated(Vector3.UP,i*TAU/9)
+		var puff := S.shape(self,"rock",point+out*0.168+Vector3.UP*0.049,Vector3(0.135,0.082,0.135),"abb8de" if mine.active else "e0faff")
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var speed := out*randf_range(1.08,2.2)+Vector3.UP*randf_range(0.91,1.49)
+		confetti.append({"part":puff,"v":speed,"life":0.195})
 
 func _particles(dt: float) -> void:
 	for i in range(confetti.size()-1,-1,-1):
@@ -174,7 +218,17 @@ func bag_action(action: String) -> void:
 		ui.cash_flash = 1.0
 		ui.message("Ore sold   +"+Economy.money(amount),2)
 	elif action in ["pick","capacity"]:
-		if not bag.upgrade(account,action=="pick"):
+		var pick := action=="pick"
+		if not bag.upgrade(account,pick):
+			var level: int = bag.tool if pick else bag.backpack
+			if level>=2:
+				ui.message("Already fully upgraded")
+			elif pick and bag.mined<bag.REQUIRED[level+1]:
+				var needed: int = bag.REQUIRED[level+1]-bag.mined
+				ui.message("Mine %d more to unlock this pickaxe"%needed)
+			else:
+				var price: int = bag.PICK_COST[level+1] if pick else bag.BAG_COST[level+1]
+				ui.message("Need "+Economy.money(price-account.cash)+" more")
 			chimes.cue("denied")
 			return
 		if mine.active:
@@ -189,6 +243,7 @@ func bag_action(action: String) -> void:
 func _save() -> void:
 	if save_path.is_empty():
 		return
+	mine.snapshot()
 	dirty = not account.store(save_path)
 	autosave = 0.0
 	if dirty:
@@ -200,4 +255,5 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	if dirty and not save_path.is_empty():
+		mine.snapshot()
 		account.store(save_path)

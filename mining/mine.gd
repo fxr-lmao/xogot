@@ -15,6 +15,7 @@ const REACH := 2.05
 const CONTACT := 0.56
 var site := Cavern.new()
 var deposits := []
+var sleeping := []
 var reticle: Node3D
 var particles := []
 var active := false
@@ -22,6 +23,7 @@ var nearest
 var exhausted
 var target
 var phase := -1.0
+var queued_rock
 var last_focus
 var assisting := false
 var camera_goal := 0.0
@@ -38,12 +40,20 @@ func setup(owner_game) -> void:
 	pilot = game.pilot
 	ui = game.ui
 	account = game.account
+	# Keep saved cooldowns running at the airport, even before the first
+	# visit creates the cave meshes and colliders.
+	if account.veins.size()==LAYOUT.size():
+		for i in range(LAYOUT.size()):
+			var row = account.veins[i]
+			if Deposit.valid(row,LAYOUT[i][0]) and row[1]==0:
+				sleeping.append(row)
 	runway = pilot.spawn
 	outdoor_distance = pilot.camera_distance
 	position.x = 350
 	hide()
 
 func _open() -> void:
+	sleeping.clear()
 	cave_env = site.lighting()
 	site.build(self)
 	reticle = Node3D.new()
@@ -58,7 +68,21 @@ func _open() -> void:
 		add_child(rock)
 		rock.position = Vector3(row[1],0,row[2])
 		rock.build(row[0],deposits.size()*1.84)
+		if account.veins.size()==LAYOUT.size():
+			rock.restore(account.veins[deposits.size()])
 		deposits.append(rock)
+
+func snapshot() -> void:
+	if deposits.is_empty():
+		return
+	account.veins.clear()
+	for rock in deposits:
+		account.veins.append([rock.kind,rock.health,rock.timer])
+
+func camera_preferences() -> void:
+	pilot.sensitivity = [0.64,1.0,1.45][account.sensitivity]
+	var base: float = 3.95 if active else outdoor_distance
+	pilot.camera_distance = base*[0.84,1.0,1.28][account.zoom]
 
 func travel() -> void:
 	if deposits.is_empty():
@@ -68,30 +92,32 @@ func travel() -> void:
 	visible = active
 	game.get_node("Sun").visible = not active
 	ui.overview = false
-	ui.centers.sound.x = ui.size.x-(271 if active else 410)
 	last_focus = null
 	ui.pops.clear()
 	ui.toast_time = 0
 	pilot.camera.environment = cave_env if active else null
-	pilot.camera_distance = 3.95 if active else outdoor_distance
+	camera_preferences()
 	pilot.spawn = to_global(START) if active else runway
 	pilot.rig.equip(account.bag.tool if active else -1)
 	pilot.reset()
-	pilot.pivot.position.y = 1.18 if active else 1.53
-	if active:
-		pilot.rig.rotation.y = -0.78
-		pilot.pitch = -0.413
-		pilot._camera_step(1.0)
 	nearest = null
 	exhausted = null
 
 func cancel() -> void:
+	queued_rock = null
 	phase = -1.0
 	target = null
 	pilot.rig.swing_phase = -1.0
 	assisting = false
 
 func advance(dt: float) -> void:
+	for i in range(sleeping.size()-1,-1,-1):
+		var row: Array = sleeping[i]
+		row[2] = maxf(0,row[2]-dt)
+		if row[2]<=0:
+			row[1] = Kit.ORES[int(row[0])][1]
+			sleeping.remove_at(i)
+		game.dirty = true
 	nearest = null
 	exhausted = null
 	var best := REACH
@@ -99,7 +125,11 @@ func advance(dt: float) -> void:
 	for rock in deposits:
 		var diff: Vector3 = rock.global_position-pilot.position
 		var gap := Vector2(diff.x,diff.z).length()
+		var spent: bool = rock.health==0
+		var ticking: bool = rock.timer>0
 		rock.advance(dt,gap)
+		if ticking or (spent and rock.health>0):
+			game.dirty = true
 		if rock.health>0 and gap<best and absf(diff.y)<0.48:
 			nearest = rock
 			best = gap
@@ -119,9 +149,15 @@ func advance(dt: float) -> void:
 		reticle.scale = Vector3.ONE*(1.0+0.033*sin(ui.time*4.0))
 	var tap: bool = ui.strike_tap
 	ui.strike_tap = false
-	var trying: bool = tap or ui.strike_id!=ui.FREE or Input.is_key_pressed(KEY_E)
-	if ui.bag_open or ui.respawn or ui.jump or not pilot.is_on_floor() or ui.movement().length_squared()>0.03 or ui.ducking():
-		if tap and not ui.bag_open and (ui.ducking() or ui.movement().length_squared()>0.03):
+	# A tap in recovery may queue one swing on the same deposit. Moving,
+	# opening a menu or breaking the vein always clears that queue.
+	if tap and phase>=CONTACT and nearest and target==nearest:
+		queued_rock = nearest
+	if queued_rock!=nearest:
+		queued_rock = null
+	var trying: bool = tap or queued_rock!=null or ui.strike_id!=ui.FREE or Input.is_key_pressed(KEY_E)
+	if ui.modal() or ui.respawn or ui.jump or not pilot.is_on_floor() or ui.movement().length_squared()>0.03 or ui.ducking():
+		if tap and not ui.modal() and (ui.ducking() or ui.movement().length_squared()>0.03):
 			ui.message("Stand still to swing")
 		cancel()
 		return
@@ -130,7 +166,7 @@ func advance(dt: float) -> void:
 			return
 		if account.bag.full():
 			if tap:
-				ui.message("Bag full   •   Open Bag to sell")
+				ui.toast_time = 0.0
 				game.chimes.cue("denied")
 			return
 		if not nearest:
@@ -138,6 +174,7 @@ func advance(dt: float) -> void:
 				ui.message("Move closer to a crystal")
 			return
 		ui.toast_time = 0
+		queued_rock = null
 		target = nearest
 		phase = 0.0
 	var delta: Vector3 = target.global_position-pilot.position
@@ -164,11 +201,14 @@ func advance(dt: float) -> void:
 	if previous<CONTACT and phase>=CONTACT:
 		_hit(target,delta.normalized())
 	if phase>=1.0:
+		var next = queued_rock
 		cancel()
+		queued_rock = next
 
 func _hit(rock, direction: Vector3) -> void:
 	if account.bag.full():
 		return
+	game.dirty = true
 	var old_stage: int = rock.stage
 	var broken: bool = rock.strike(1+account.bag.tool)
 	var point: Vector3 = rock.global_position-direction*0.48+Vector3.UP*0.78
@@ -178,7 +218,7 @@ func _hit(rock, direction: Vector3) -> void:
 		game.chimes.cue("ore")
 		ui.popup(rock.global_position+Vector3.UP*1.48,"+1   "+Kit.ORES[rock.kind][0],Color(Kit.ORES[rock.kind][6]))
 		if account.bag.full():
-			ui.message("Bag full   •   Open Bag to sell",3)
+			ui.toast_time = 0.0
 		game._save()
 
 func _chips(at: Vector3, kind: int, amount: int) -> void:

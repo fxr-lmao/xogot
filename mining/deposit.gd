@@ -109,3 +109,27 @@ func advance(dt: float, distance: float) -> void:
 	hull.height = 1.35
 	body.position.y = hull.height*0.5
 	body.collision_layer = 1
+
+# A save records the mineral, remaining health, and remaining regrowth
+# time. Reject stale entries if the layout or the ore table has changed.
+static func valid(row, index: int) -> bool:
+	if not row is Array or row.size()!=3:
+		return false
+	if not (row[0] is int or row[0] is float) or row[0]!=index:
+		return false
+	var hp = row[1]
+	var left = row[2]
+	if not (hp is float or hp is int) or hp<0 or hp>Kit.ORES[index][1] or hp!=floor(hp):
+		return false
+	if not (left is float or left is int) or left<0 or left>Kit.ORES[index][3]:
+		return false
+	return hp==0 or left==0
+
+func restore(row) -> void:
+	if not valid(row,kind):
+		return
+	while health>row[1]:
+		strike(1)
+	if health==0:
+		timer = float(row[2])
+	flash.hide()

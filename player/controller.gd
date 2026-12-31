@@ -3,6 +3,8 @@ extends CharacterBody3D
 # Each height is the full size of the physics capsule, including both caps.
 const HEIGHT := {"Idle": 1.86, "Walk": 1.80, "Run": 1.70, "Jump": 1.53, "Crouch": 1.22}
 const GRAVITY := 22.0
+signal landed_hard(point: Vector3)
+signal took_off
 @export_range(1, 8, 0.1) var walk_speed := 3.2
 @export_range(4, 15, 0.1) var run_speed := 7.2
 @export_range(0.5, 4, 0.1) var crouch_speed := 1.9
@@ -14,6 +16,7 @@ const GRAVITY := 22.0
 @onready var pivot: Node3D = $CameraPivot
 @onready var camera: Camera3D = $CameraPivot/View
 var controls
+var sensitivity := 1.0
 var state := "Idle"
 var speed := 0.0
 var yaw := 0.0
@@ -47,16 +50,20 @@ func _ready() -> void:
 func reset() -> void:
 	position = spawn
 	velocity = Vector3.ZERO
-	rig.rotation.y = 0.0
+	rig.rotation.y = -0.78 if rig.equipped>=0 else 0.0
 	yaw = 0.0
-	pitch = -0.47
+	pitch = -0.413 if rig.equipped>=0 else -0.47
+	speed = 0.0
+	camera_duck = 0.0
+	capsule.height = HEIGHT.Idle
+	hitbox.position.y = capsule.height*0.5
 	jump_queue = 0.0
 	coyote_time = 0.0
 	arm_length = camera_distance
 	state = "Idle"
 	blocked = false
 	low_camera = false
-	pivot.position.y = 1.53
+	pivot.position.y = 1.18 if rig.equipped>=0 else 1.53
 	controls.clear_input()
 	_camera_step(1.0)
 
@@ -66,8 +73,17 @@ func _physics_process(delta: float) -> void:
 	if controls.respawn or global_position.y < -6.0:
 		reset()
 		return
-	yaw -= controls.look.x * 0.005
-	pitch = clampf(pitch - controls.look.y * 0.004, -1.18, 0.42)
+	if controls.modal():
+		# Freeze the pilot, including residual slide or belt motion. Production
+		# keeps ticking and airborne motion resumes when the menu closes.
+		jump_queue = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+		speed = 0.0
+		rig.animate(delta,state,0.0,velocity.y,capsule.height)
+		return
+	yaw -= controls.look.x * 0.005*sensitivity
+	pitch = clampf(pitch - controls.look.y * 0.004*sensitivity, -1.18, 0.42)
 	controls.look = Vector2.ZERO
 	var movement: Vector2 = controls.movement()
 	var direction := Vector3(movement.x, 0, movement.y).rotated(Vector3.UP, yaw)
@@ -86,6 +102,7 @@ func _physics_process(delta: float) -> void:
 	duck = duck or blocked
 	var takeoff := jump_queue > 0.0 and coyote_time > 0.0 and not duck
 	if takeoff:
+		took_off.emit()
 		velocity.y = jump_speed
 		jump_queue = 0.0
 		coyote_time = 0.0
@@ -113,6 +130,8 @@ func _physics_process(delta: float) -> void:
 	var landed := is_on_floor() and not grounded and previous_y < -2.0
 	if landed:
 		rig.land(-previous_y)
+		if previous_y < -4.0:
+			landed_hard.emit(global_position)
 	if not duck:
 		state = requested if is_on_floor() else "Jump"
 		if is_on_floor() and speed < 0.1 and not takeoff:

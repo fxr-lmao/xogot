@@ -13,6 +13,7 @@ var player
 const Economy = preload("res://tycoon/economy.gd")
 const Kit = preload("res://mining/inventory.gd")
 var bag_open := false
+var locker := preload("res://interface/locker.gd").new()
 var strike_id := FREE
 var strike_tap := false
 var travel_requested := false
@@ -40,6 +41,7 @@ var face := FontVariation.new()
 var plates := {}
 
 func _ready() -> void:
+	add_child(locker)
 	face.base_font = ThemeDB.fallback_font
 	face.variation_embolden = 0.72
 	resized.connect(_layout)
@@ -49,18 +51,22 @@ func _layout() -> void:
 	centers = {
 		"stick": Vector2(143,size.y-145), "jump":size-Vector2(106,145),
 		"run":size-Vector2(206,241), "duck":size-Vector2(227,93),
-		"reset":Vector2(size.x-57,56), "hit":Vector2(size.x-165,56),
+		"reset":Vector2(size.x-57,56), "hit":Vector2(size.x-128,56),
 		"travel":Vector2(370,56), "bag":Vector2(533,56),
 		"strike":size-Vector2(85,302),
-		"view":Vector2(size.x-305,56), "sound":Vector2(size.x-410,56)
+		"view":Vector2(size.x-303,56), "sound":Vector2(size.x-199,56),
+		"pilot":Vector2(690,56)
 	}
 	joystick_home = centers.stick
-	if factory and factory.mine.active:
-		centers.sound.x = size.x-271
 	clear_input()
 	queue_redraw()
 
-func clear_input() -> void:
+func modal() -> bool:
+	return bag_open or locker.active
+
+func clear_input(keep_modes := false) -> void:
+	locker.finger = FREE
+	travel_requested = false
 	strike_id = FREE
 	strike_tap = false
 	stick_id = FREE
@@ -69,16 +75,19 @@ func clear_input() -> void:
 	look = Vector2.ZERO
 	jump = false
 	respawn = false
-	crouch_toggle = false
-	run_toggle = false
+	if not keep_modes:
+		crouch_toggle = false
+		run_toggle = false
 	centers.stick = joystick_home
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		clear_input()
+		if factory and factory.mine.pilot:
+			factory.mine.cancel()
 
 func movement() -> Vector2:
-	if bag_open:
+	if modal():
 		return Vector2.ZERO
 	var keyboard := Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
@@ -112,12 +121,18 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		_drag(-1,event.position,event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if locker.active:
+			if event.keycode in [KEY_P,KEY_ESCAPE]:
+				_activate("pilot")
+			return
 		if bag_open:
 			if event.keycode in [KEY_B,KEY_ESCAPE]:
 				_activate("bag")
 			return
 		match event.keycode:
 			KEY_B: _activate("bag")
+			KEY_P: _activate("pilot")
+			KEY_F: factory.confirm_purchase()
 			KEY_T: _activate("travel")
 			KEY_E: _activate("strike")
 			KEY_SPACE: _activate("jump")
@@ -128,6 +143,9 @@ func _input(event: InputEvent) -> void:
 
 func _press(id: int, point: Vector2) -> void:
 	if not factory:
+		return
+	if locker.active:
+		locker.press(id,point)
 		return
 	if bag_open:
 		var buttons := _bag_regions()
@@ -142,12 +160,23 @@ func _press(id: int, point: Vector2) -> void:
 			_activate("bag")
 		return
 	if absf(point.y-56)<32:
+		if absf(point.x-centers.pilot.x)<=62:
+			_activate("pilot")
+			return
 		if absf(point.x-centers.travel.x)<=70:
 			_activate("travel")
 			return
 		if absf(point.x-centers.bag.x)<=86:
 			_activate("bag")
 			return
+	if not factory.mine.active and _purchase_rect().has_point(point):
+		var pad = factory.standing_pad()
+		if pad and pad.affordable and toast_time<=0:
+			factory.confirm_purchase()
+			return
+	if factory.mine.active and factory.account.bag.full() and toast_time<=0 and _full_rect().has_point(point):
+		_activate("bag")
+		return
 	if factory.mine.active and point.distance_to(centers.strike)<=66:
 		if strike_id==FREE:
 			strike_id = id
@@ -159,11 +188,11 @@ func _press(id: int, point: Vector2) -> void:
 		if overview and action in ["jump","run","duck"]:
 			continue
 		var offset: Vector2 = point-centers[action]
-		if action in ["hit","view"]:
+		if action=="view":
 			if absf(offset.x)<=64 and absf(offset.y)<30:
 				_activate(action)
 				return
-		elif offset.length() <= (73 if action=="jump" else (34 if action in ["reset","sound"] else 56)):
+		elif offset.length() <= (73 if action=="jump" else (34 if action in ["reset","sound","hit"] else 56)):
 			_activate(action)
 			return
 	# First touch anchors the stick without moving. Pull beyond the ring
@@ -176,6 +205,9 @@ func _press(id: int, point: Vector2) -> void:
 		view_id = id
 
 func _drag(id: int, point: Vector2, delta: Vector2) -> void:
+	if locker.active:
+		locker.drag(id,delta.x)
+		return
 	if id==stick_id:
 		var axis: Vector2 = (point-centers.stick).limit_length(69.0)
 		centers.stick = point-axis
@@ -184,7 +216,9 @@ func _drag(id: int, point: Vector2, delta: Vector2) -> void:
 		look += delta
 
 func _release(id: int, _point: Vector2, _cancelled: bool) -> void:
-	if id==strike_id:
+	if id==locker.finger:
+		locker.finger = FREE
+	elif id==strike_id:
 		strike_id = FREE
 		if _cancelled:
 			strike_tap = false
@@ -216,13 +250,33 @@ func _activate(action: String) -> void:
 				strike_tap = true
 		"travel":
 			travel_requested = true
-		"bag":
-			bag_open = not bag_open
-			overview = false
-			clear_input()
-			factory.mine.cancel()
+		"bag","pilot":
 			toast_time = 0.0
+			overview = false
+			clear_input(true)
+			factory.mine.cancel()
+			if action=="bag":
+				bag_open = not bag_open
+			else:
+				locker.toggle()
+				if not locker.active and factory.dirty:
+					factory._save()
 		"sound": sound_on = not sound_on
+
+func delivery_popup(point: Vector3, amount: int) -> void:
+	# High-speed crates can arrive a fraction of a second apart. Share
+	# one receipt for a short batch instead of stacking identical labels.
+	if modal():
+		return
+	for existing in pops:
+		if existing.has("total"):
+			if existing.life>0.29:
+				existing.total += amount
+				existing.label = "+"+Economy.money(existing.total)
+				return
+			pops.erase(existing)
+			break
+	pops.append({"at":point,"label":"+"+Economy.money(amount),"color":Color("51ffac"),"life":0.88,"total":amount})
 
 func popup(pos: Vector3, value: String, hue: Color) -> void:
 	for existing in pops:
@@ -341,6 +395,12 @@ func _tags() -> void:
 		var price := "FREE" if pad.offer[2]==0 else Economy.money(pad.offer[2])
 		_text(center-Vector2(0,15*falloff),pad.offer[1],int(18*falloff),ICE)
 		_text(center+Vector2(0,13*falloff),price,int(27*falloff),accent)
+		if not pad.affordable and pad.offer[2]>0:
+			var saved := clampf(float(factory.account.cash)/pad.offer[2],0,1)
+			var start := center+Vector2(-width*0.37,height*0.5-5*falloff)
+			draw_line(start,start+Vector2(width*0.74,0),Color("45556b"),2.4,true)
+			if saved>0:
+				draw_line(start,start+Vector2(width*0.74*saved,0),GOLD,2.4,true)
 	_draw_pops(cam)
 
 func _draw_pops(cam: Camera3D) -> void:
@@ -350,6 +410,8 @@ func _draw_pops(cam: Camera3D) -> void:
 		if cam.is_position_behind(pop.at):
 			continue
 		var point := cam.unproject_position(pop.at)-Vector2(0,(0.88-pop.life)*71)
+		if point.y<115 or (point.x<300 and point.y<146):
+			continue
 		var label: String = pop.label
 		var fade := clampf(pop.life*5,0,1)
 		_plate(point,face.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+24,32,Color(DARK,fade))
@@ -379,6 +441,12 @@ func _wallet() -> void:
 		if i<count:
 			draw_rect(Rect2(x,117,17,5),MINT)
 
+func _purchase_rect() -> Rect2:
+	return Rect2(Vector2(size.x*0.5-207,size.y-89),Vector2(414,63))
+
+func _full_rect() -> Rect2:
+	return Rect2(centers.bag-Vector2(139,-39),Vector2(278,51))
+
 func _draw() -> void:
 	if not player or not factory or centers.is_empty():
 		return
@@ -389,6 +457,9 @@ func _draw() -> void:
 	_wallet()
 	_toolbar()
 	_mine_tools()
+	if locker.active:
+		locker.draw_panel()
+		return
 	if bag_open:
 		_draw_bag()
 		return
@@ -412,9 +483,15 @@ func _draw() -> void:
 		prompt = "Crates earn cash at dispatch"
 	elif factory.account.bought.size()==1 and factory.account.cash>=40:
 		prompt = "Dropper II is ready"
-	for pad in factory.pads:
-		if pad.occupied and pad.visible and pad.affordable and not overview:
-			prompt = "Step off and back on to buy "+pad.offer[1]
+	var pad = factory.standing_pad()
+	if pad and toast_time<=0:
+		if pad.affordable:
+			var area := _purchase_rect()
+			_board(area,MINT,Color("b3ffeb"),20)
+			var cost := "Free" if pad.offer[2]==0 else Economy.money(pad.offer[2])
+			_text(area.get_center(),"Buy "+pad.offer[1]+"    "+cost,21,DARK)
+			return
+		prompt = Economy.money(pad.offer[2]-factory.account.cash)+" to go for "+pad.offer[1]
 	if toast_time>0:
 		prompt = toast
 	if player.blocked:
@@ -445,9 +522,8 @@ func _toolbar() -> void:
 	_line(c,[Vector2(-1,-16),Vector2(-9,-9),Vector2(1,-5)],ICE,2.9)
 	c = centers.hit
 	var col := DARK if show_hitbox else ICE
-	_plate(c,127,53,MINT if show_hitbox else DARK)
-	_text(c+Vector2(14,0),"Hitbox",18,col)
-	var a := c-Vector2(38,0)
+	_button(c,27,MINT if show_hitbox else DARK)
+	var a := c
 	draw_arc(a-Vector2(0,5),6.5,PI,TAU,18,col,2.3,true)
 	draw_arc(a+Vector2(0,5),6.5,0,PI,18,col,2.3,true)
 	for side in [-1,1]:
@@ -510,6 +586,17 @@ func _pick(c: Vector2, r: float, tint: Color) -> void:
 	draw_circle(c+Vector2(0.31,-0.55)*r,0.23*r,tint,true,-1,true)
 
 func _mine_tools() -> void:
+	var suit: Array = preload("res://player/suit.gd").PALETTES[factory.account.style]
+	var p: Vector2 = centers.pilot
+	_plate(p,119,54,DARK)
+	_text(p+Vector2(16,0),"Pilot",18)
+	p.x -= 30
+	draw_circle(p,16,Color(suit[4]),true,-1,true)
+	_plate(p+Vector2(0,2),30,16,Color("0d1d36"))
+	for d in [-1,1]:
+		_plate(p+Vector2(d*5,2),3.5,7,Color(suit[5]))
+		draw_circle(p+Vector2(d*16,1),4,Color(suit[1]),true,-1,true)
+	_plate(p+Vector2(0,14),22,5,Color(suit[3]))
 	var bag = factory.account.bag
 	var travel: Vector2 = centers.travel
 	_plate(travel,134,54,Color("38e0cd"))
@@ -561,8 +648,8 @@ func _mining_hud() -> void:
 		_plate(center,350,50,DARK)
 		_text(center,"Walk up to a crystal to mine",18)
 	if bag.full() and toast_time<=0:
-		_plate(centers.bag+Vector2(0,62),296,43,DARK)
-		_text(centers.bag+Vector2(0,62),"Bag full   •   Tap Bag to sell",18,GOLD)
+		_board(_full_rect(),DARK,GOLD,18)
+		_text(_full_rect().get_center(),"Bag full    •    Open bag   ›",18,GOLD)
 	elif ready and bag.mined==0 and site.phase<0 and toast_time<=0:
 		_plate(c-Vector2(40,96),207,40,DARK)
 		_text(c-Vector2(40,96),"Hold to swing",18,MINT)

@@ -52,6 +52,8 @@ func install(key: String, animate := true) -> void:
 	if i >= 0:
 		pistons[i] = M.dropper(self,i)
 		machine = pistons[i].get_parent()
+		if book.bought.has("twin"):
+			_badge(i)
 		var offset: float = fposmod(i*2.6 + i*SPACING/3,SPACING)
 		next[i] = distance+fposmod(offset-distance,SPACING)
 	elif key in E.GATES:
@@ -84,16 +86,22 @@ func install(key: String, animate := true) -> void:
 			S.box(self,Vector3(M.END,3.64,1.22),Vector3(1.22,0.64,0.217),M.BLACK)
 		sale_marker.text = "×4" if book.bought.has("fleet") else "×2"
 	elif key == "twin":
-		machine = S.joint(self,Vector3.ZERO,"TwinCargo")
-		for j in range(3):
-			var at := Vector3(M.DROP_X[j],4.39,0)
-			S.box(machine,at,Vector3(1.32,0.43,0.92),M.BLACK)
-			M.signboard(machine,at+Vector3(0,0,0.47),"×2",0.33,M.GOLD)
+		for j in pistons:
+			_badge(j)
 	if machine and animate:
 		var end := machine.position.y
 		machine.position.y = end - 2.8
 		var tween := machine.create_tween()
 		tween.tween_property(machine,"position:y",end,0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _badge(j: int) -> void:
+	# Mining can fund Twin Cargo before a second dropper exists.
+	var label := "TwinBadge"+str(j)
+	if has_node(label):
+		return
+	var mount := S.joint(self,Vector3(M.DROP_X[j],4.39,0),label)
+	S.box(mount,Vector3.ZERO,Vector3(1.32,0.43,0.92),M.BLACK)
+	M.signboard(mount,Vector3(0,0,0.47),"×2",0.33,M.GOLD)
 
 func advance(dt: float) -> void:
 	var speed: float = 2.6*book.production()
