@@ -158,7 +158,7 @@ func _camera_step(delta: float) -> void:
 		roof.motion = Vector3.BACK.rotated(Vector3.UP,yaw) * (camera_distance + 0.1)
 		roof.collision_mask = 1
 		low_camera = get_world_3d().direct_space_state.cast_motion(roof)[0] < 1.0
-	var focus := 0.70 if low_camera else 1.53
+	var focus := 0.70 if low_camera else (1.18 if rig.equipped>=0 else 1.53)
 	pivot.position.y = minf(lerpf(pivot.position.y, focus, 1.0 - exp(-12 * delta)), capsule.height - 0.20)
 	camera_duck = lerpf(camera_duck,1.0 if low_camera else 0.0,1-exp(-14.0*delta))
 	var tilt := lerpf(pitch,maxf(pitch*0.28,-0.078),camera_duck) if pitch<0 else pitch
@@ -171,7 +171,7 @@ func _camera_step(delta: float) -> void:
 	var safe := get_world_3d().direct_space_state.cast_motion(sweep)[0] * camera_distance
 	arm_length = minf(safe, lerpf(arm_length, camera_distance, 1.0 - exp(-8.0 * delta)))
 	camera.position = Vector3(0, 0, maxf(arm_length - 0.035, 0.06))
-	camera.rotation = Vector3(0.112*(1.0-camera_duck)*smoothstep(1.55,4.0,arm_length),0,0)
+	camera.rotation = Vector3((0.084 if rig.equipped>=0 else 0.112)*(1.0-camera_duck)*smoothstep(1.55,4.0,arm_length),0,0)
 	camera.fov = lerpf(camera.fov, 66.0 if state == "Run" else 61.0, 1.0 - exp(-6.0 * delta))
 	rig.visible = arm_length > 1.48 or controls != null and controls.overview
 

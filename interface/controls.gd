@@ -11,6 +11,11 @@ const EDGE := Color("ffffff70")
 const FREE := -99
 var player
 const Economy = preload("res://tycoon/economy.gd")
+const Kit = preload("res://mining/inventory.gd")
+var bag_open := false
+var strike_id := FREE
+var strike_tap := false
+var travel_requested := false
 var factory
 var overview := false
 var sound_on := true
@@ -45,13 +50,19 @@ func _layout() -> void:
 		"stick": Vector2(143,size.y-145), "jump":size-Vector2(106,145),
 		"run":size-Vector2(206,241), "duck":size-Vector2(227,93),
 		"reset":Vector2(size.x-57,56), "hit":Vector2(size.x-165,56),
+		"travel":Vector2(370,56), "bag":Vector2(533,56),
+		"strike":size-Vector2(85,302),
 		"view":Vector2(size.x-305,56), "sound":Vector2(size.x-410,56)
 	}
 	joystick_home = centers.stick
+	if factory and factory.mine.active:
+		centers.sound.x = size.x-271
 	clear_input()
 	queue_redraw()
 
 func clear_input() -> void:
+	strike_id = FREE
+	strike_tap = false
 	stick_id = FREE
 	view_id = FREE
 	stick = Vector2.ZERO
@@ -67,6 +78,8 @@ func _notification(what: int) -> void:
 		clear_input()
 
 func movement() -> Vector2:
+	if bag_open:
+		return Vector2.ZERO
 	var keyboard := Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
@@ -99,7 +112,14 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		_drag(-1,event.position,event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if bag_open:
+			if event.keycode in [KEY_B,KEY_ESCAPE]:
+				_activate("bag")
+			return
 		match event.keycode:
+			KEY_B: _activate("bag")
+			KEY_T: _activate("travel")
+			KEY_E: _activate("strike")
 			KEY_SPACE: _activate("jump")
 			KEY_H: _activate("hit")
 			KEY_R: _activate("reset")
@@ -107,7 +127,35 @@ func _input(event: InputEvent) -> void:
 			KEY_M: _activate("sound")
 
 func _press(id: int, point: Vector2) -> void:
+	if not factory:
+		return
+	if bag_open:
+		var buttons := _bag_regions()
+		for action in buttons:
+			if buttons[action].has_point(point):
+				if action=="close":
+					_activate("bag")
+				else:
+					factory.bag_action(action)
+				return
+		if not _bag_rect().has_point(point):
+			_activate("bag")
+		return
+	if absf(point.y-56)<32:
+		if absf(point.x-centers.travel.x)<=70:
+			_activate("travel")
+			return
+		if absf(point.x-centers.bag.x)<=86:
+			_activate("bag")
+			return
+	if factory.mine.active and point.distance_to(centers.strike)<=66:
+		if strike_id==FREE:
+			strike_id = id
+			_activate("strike")
+		return
 	for action in ["jump","run","duck","hit","sound","view","reset"]:
+		if action=="view" and factory.mine.active:
+			continue
 		if overview and action in ["jump","run","duck"]:
 			continue
 		var offset: Vector2 = point-centers[action]
@@ -136,7 +184,11 @@ func _drag(id: int, point: Vector2, delta: Vector2) -> void:
 		look += delta
 
 func _release(id: int, _point: Vector2, _cancelled: bool) -> void:
-	if id==stick_id:
+	if id==strike_id:
+		strike_id = FREE
+		if _cancelled:
+			strike_tap = false
+	elif id==stick_id:
 		stick_id = FREE
 		stick = Vector2.ZERO
 		centers.stick = joystick_home
@@ -156,7 +208,20 @@ func _activate(action: String) -> void:
 			run_toggle = false
 		"hit": show_hitbox = not show_hitbox
 		"reset": respawn = true
-		"view": overview = not overview
+		"view":
+			if not factory.mine.active:
+				overview = not overview
+		"strike":
+			if factory.mine.active:
+				strike_tap = true
+		"travel":
+			travel_requested = true
+		"bag":
+			bag_open = not bag_open
+			overview = false
+			clear_input()
+			factory.mine.cancel()
+			toast_time = 0.0
 		"sound": sound_on = not sound_on
 
 func popup(pos: Vector3, value: String, hue: Color) -> void:
@@ -276,6 +341,11 @@ func _tags() -> void:
 		var price := "FREE" if pad.offer[2]==0 else Economy.money(pad.offer[2])
 		_text(center-Vector2(0,15*falloff),pad.offer[1],int(18*falloff),ICE)
 		_text(center+Vector2(0,13*falloff),price,int(27*falloff),accent)
+	_draw_pops(cam)
+
+func _draw_pops(cam: Camera3D) -> void:
+	if not cam:
+		return
 	for pop in pops:
 		if cam.is_position_behind(pop.at):
 			continue
@@ -312,9 +382,18 @@ func _wallet() -> void:
 func _draw() -> void:
 	if not player or not factory or centers.is_empty():
 		return
-	_tags()
+	if not factory.mine.active:
+		_tags()
+	else:
+		_draw_pops(get_viewport().get_camera_3d())
 	_wallet()
 	_toolbar()
+	_mine_tools()
+	if bag_open:
+		_draw_bag()
+		return
+	if factory.mine.active:
+		_mining_hud()
 	if not overview:
 		_stick()
 		_actions()
@@ -323,7 +402,9 @@ func _draw() -> void:
 		_plate(Vector2(167,158),284,44,DARK)
 		_text(Vector2(167,158),status,18,MINT)
 	var prompt := ""
-	if overview:
+	if factory.mine.active:
+		prompt = ""
+	elif overview:
 		prompt = "Factory view   •   Move to return"
 	elif not factory.account.bought.has("starter"):
 		prompt = "Step on the green pad to start"
@@ -340,8 +421,9 @@ func _draw() -> void:
 		prompt = "Low ceiling"
 	if not prompt.is_empty():
 		var w := face.get_string_size(prompt,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x + 45
-		_plate(Vector2(size.x*0.5,size.y-56),w,44,DARK)
-		_text(Vector2(size.x*0.5,size.y-56),prompt,18)
+		var y := 148.0 if factory.mine.active else size.y-56
+		_plate(Vector2(size.x*0.5,y),w,44,DARK)
+		_text(Vector2(size.x*0.5,y),prompt,18)
 
 func _stick() -> void:
 	var joystick: Vector2 = centers.stick
@@ -370,13 +452,14 @@ func _toolbar() -> void:
 	draw_arc(a+Vector2(0,5),6.5,0,PI,18,col,2.3,true)
 	for side in [-1,1]:
 		draw_line(a+Vector2(6.5*side,-5),a+Vector2(6.5*side,5),col,2.3,true)
-	c = centers.view
-	col = DARK if overview else ICE
-	_plate(c,125,53,MINT if overview else DARK)
-	_text(c+Vector2(13,0),"Back" if overview else "View",18,col)
-	a = c-Vector2(30,0)
-	_line(a,[Vector2(-12,0),Vector2(-6,-6),Vector2(0,-8),Vector2(6,-6),Vector2(12,0),Vector2(6,6),Vector2(0,8),Vector2(-6,6),Vector2(-12,0)],col,2.2)
-	draw_circle(a,3.6,col,true,-1,true)
+	if not factory.mine.active:
+		c = centers.view
+		col = DARK if overview else ICE
+		_plate(c,125,53,MINT if overview else DARK)
+		_text(c+Vector2(13,0),"Back" if overview else "View",18,col)
+		a = c-Vector2(30,0)
+		_line(a,[Vector2(-12,0),Vector2(-6,-6),Vector2(0,-8),Vector2(6,-6),Vector2(12,0),Vector2(6,6),Vector2(0,8),Vector2(-6,6),Vector2(-12,0)],col,2.2)
+		draw_circle(a,3.6,col,true,-1,true)
 	c = centers.sound
 	_button(c,27,DARK)
 	draw_colored_polygon(PackedVector2Array([c+Vector2(-12,-5),c+Vector2(-7,-5),c+Vector2(0,-12),c+Vector2(0,12),c+Vector2(-7,5),c+Vector2(-12,5)]),ICE)
@@ -408,3 +491,144 @@ func _actions() -> void:
 	_line(c,[Vector2(18,-6),Vector2(10,-6),Vector2(4,-14),Vector2(-9,-5),Vector2(3,-3),Vector2(-4,5),Vector2(5,5)],col,4.2)
 	_line(c,[Vector2(-8,-5),Vector2(-15,4),Vector2(-22,4)],col,4.2)
 	_text(c+Vector2(0,20),"CROUCH",13,col)
+
+func _gem(c: Vector2, r: float, kind: int) -> void:
+	var ore: Array = Kit.ORES[kind]
+	var top := c+Vector2(0.12,-1.08)*r
+	var left := c+Vector2(-0.83,-0.22)*r
+	var right := c+Vector2(0.83,-0.22)*r
+	var foot := c+Vector2(0,1.03)*r
+	var joint := c+Vector2(-0.21,-0.15)*r
+	draw_colored_polygon(PackedVector2Array([left,top,right,foot]),Color(ore[5]))
+	draw_colored_polygon(PackedVector2Array([left,top,joint]),Color(ore[6]))
+	draw_colored_polygon(PackedVector2Array([left,joint,foot]),Color(ore[4]))
+	draw_colored_polygon(PackedVector2Array([right,top,joint]),Color(ore[6]).lerp(Color(ore[5]),0.5))
+
+func _pick(c: Vector2, r: float, tint: Color) -> void:
+	draw_line(c+Vector2(-0.66,0.73)*r,c+Vector2(0.42,-0.53)*r,Color("f4ac53"),r*0.27,true)
+	_line(c,[Vector2(-0.57,-0.73)*r,Vector2(-0.13,-0.78)*r,Vector2(0.35,-0.54)*r,Vector2(0.75,-0.12)*r,Vector2(0.88,0.34)*r],tint,0.23*r)
+	draw_circle(c+Vector2(0.31,-0.55)*r,0.23*r,tint,true,-1,true)
+
+func _mine_tools() -> void:
+	var bag = factory.account.bag
+	var travel: Vector2 = centers.travel
+	_plate(travel,134,54,Color("38e0cd"))
+	if factory.mine.active:
+		_text(travel,"Airfield",19,DARK)
+	else:
+		_pick(travel-Vector2(36,0),16,DARK)
+		_text(travel+Vector2(12,0),"Mine",19,DARK)
+	var c: Vector2 = centers.bag
+	_plate(c,164,54,DARK)
+	_gem(c-Vector2(56,0),14,1)
+	_text(c-Vector2(17,0),"Bag",18)
+	_text(c+Vector2(37,0),"%d/%d"%[bag.size(),Kit.CAPACITY[bag.backpack]],18,GOLD if bag.full() else MINT)
+
+func _mining_hud() -> void:
+	var site = factory.mine
+	var bag = factory.account.bag
+	var focus = site.nearest
+	var c: Vector2 = centers.strike
+	var ready: bool = focus!=null and not bag.full()
+	var tint := Color(Kit.METAL[bag.tool])
+	_button(c,60,Color("173951ed") if ready else DARK)
+	draw_arc(c,57,0,TAU,64,MINT if ready else EDGE,3,true)
+	if site.phase>=0:
+		draw_arc(c,62,-PI/2,TAU*site.phase-PI/2,54,GOLD,5,true)
+	_pick(c-Vector2(0,10),25,tint)
+	_text(c+Vector2(0,26),"MINE",17,MINT if ready else ICE)
+	var center := Vector2(size.x*0.5,size.y-66)
+	if focus:
+		var ore: Array = Kit.ORES[focus.kind]
+		var accent := Color(ore[5])
+		_board(Rect2(center-Vector2(179,42),Vector2(358,84)),DARK,accent,19)
+		_gem(center+Vector2(-146,-13),17,focus.kind)
+		draw_string(face,center+Vector2(-118,-5),ore[0],HORIZONTAL_ALIGNMENT_LEFT,-1,21,ICE)
+		_text(center+Vector2(123,-13),"%d%%"%floori(100.0*focus.health/focus.maximum),20,accent)
+		for i in range(3):
+			var left := center+Vector2(-152+103*i,13)
+			var filled := clampf(3.0*focus.health/focus.maximum-i,0.0,1.0)
+			draw_rect(Rect2(left,Vector2(98,10)),Color("40546a"))
+			draw_rect(Rect2(left,Vector2(98*filled,10)),accent)
+	elif site.exhausted:
+		var rock = site.exhausted
+		var gap: Vector3 = player.position-rock.global_position
+		var label := "Step away to regrow" if rock.timer<=0 and gap.length()<1.25 else "Respawns in %ds"%ceili(rock.timer)
+		_plate(center,368,53,DARK)
+		_gem(center-Vector2(147,0),15,rock.kind)
+		_text(center+Vector2(12,0),label,19)
+	else:
+		_plate(center,350,50,DARK)
+		_text(center,"Walk up to a crystal to mine",18)
+	if bag.full() and toast_time<=0:
+		_plate(centers.bag+Vector2(0,62),296,43,DARK)
+		_text(centers.bag+Vector2(0,62),"Bag full   •   Tap Bag to sell",18,GOLD)
+	elif ready and bag.mined==0 and site.phase<0 and toast_time<=0:
+		_plate(c-Vector2(40,96),207,40,DARK)
+		_text(c-Vector2(40,96),"Hold to swing",18,MINT)
+
+func _bag_rect() -> Rect2:
+	return Rect2(size*0.5-Vector2(323,319),Vector2(646,638))
+
+func _bag_regions() -> Dictionary:
+	var p := _bag_rect().position
+	return {"close":Rect2(p+Vector2(566,14),Vector2(66,64)),
+		"sell":Rect2(p+Vector2(30,355),Vector2(586,62)),
+		"pick":Rect2(p+Vector2(30,440),Vector2(286,139)),
+		"capacity":Rect2(p+Vector2(330,440),Vector2(286,139))}
+
+func _draw_bag() -> void:
+	var account = factory.account
+	var bag = account.bag
+	var rect := _bag_rect()
+	var p := rect.position
+	var buttons := _bag_regions()
+	draw_rect(Rect2(Vector2.ZERO,size),Color("04091bd9"))
+	_board(rect,Color("10243b"),Color("577292"),29)
+	draw_string(face,p+Vector2(32,57),"Ore bag",HORIZONTAL_ALIGNMENT_LEFT,-1,31)
+	_text(p+Vector2(215,46),"%d / %d"%[bag.size(),Kit.CAPACITY[bag.backpack]],21,MINT)
+	_text(p+Vector2(454,46),Economy.money(account.cash),22,GOLD)
+	var close: Vector2 = buttons.close.get_center()
+	_button(close,23,FAINT)
+	for d in [-1,1]:
+		draw_line(close-Vector2(8*d,8),close+Vector2(8*d,8),ICE,3,true)
+	for i in range(4):
+		var row := p+Vector2(30,91+i*64)
+		var ore: Array = Kit.ORES[i]
+		_board(Rect2(row,Vector2(586,56)),Color("1c3651"),Color.TRANSPARENT,13,0)
+		_gem(row+Vector2(30,28),18,i)
+		draw_string(face,row+Vector2(61,35),ore[0],HORIZONTAL_ALIGNMENT_LEFT,-1,20)
+		_text(row+Vector2(248,28),"× %d"%bag.stock[i],20,Color(ore[6]))
+		var unit: int = bag.price(i,account.rate())
+		_text(row+Vector2(370,28),Economy.money(unit)+" each",16,Color("bad0e4"))
+		_text(row+Vector2(514,28),Economy.money(unit*bag.stock[i]),19,GOLD)
+	var total: int = bag.value(account.rate())
+	_board(buttons.sell,MINT if total else Color("284862"),Color.TRANSPARENT,16,0)
+	_text(buttons.sell.get_center(),"Sell all     +"+Economy.money(total) if total else "Bag empty",23,DARK if total else ICE)
+	for action in ["pick","capacity"]:
+		var pick: bool = action=="pick"
+		var level: int = bag.tool if pick else bag.backpack
+		var panel: Rect2 = buttons[action]
+		var at := panel.get_center()
+		var title: String = Kit.TOOLS[level]+" pickaxe" if pick else "%d slots"%Kit.CAPACITY[level]
+		var name_next := ""
+		var status := "Max level"
+		var accent := MINT
+		if level<2:
+			var price: int = Kit.PICK_COST[level+1] if pick else Kit.BAG_COST[level+1]
+			var needed: int = Kit.REQUIRED[level+1]-bag.mined if pick else 0
+			name_next = Kit.TOOLS[level+1]+" pickaxe" if pick else "%d slots"%Kit.CAPACITY[level+1]
+			status = "Upgrade   "+Economy.money(price)
+			if needed>0:
+				status = "Mine %d more   •   "%needed+Economy.money(price)
+			if account.cash<price or needed>0:
+				accent = GOLD
+		_board(panel,Color("1a344e"),accent,16)
+		if pick:
+			_pick(at+Vector2(-105,-34),17,Color(Kit.METAL[level]))
+		else:
+			_gem(at+Vector2(-105,-34),16,0)
+		_text(at+Vector2(10,-34),title,20)
+		_text(at+Vector2(0,2),"Next   "+name_next if level<2 else "Fully upgraded",17,Color("c0d0e1"))
+		_text(at+Vector2(0,38),status,19,accent)
+	_text(p+Vector2(323,606),toast if toast_time>0 else "%d mined    •    Tap a card to upgrade"%bag.mined,17,MINT)

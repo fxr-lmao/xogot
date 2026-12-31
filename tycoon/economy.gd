@@ -32,6 +32,8 @@ const MOTORS := ["fast","boost","hyper"]
 const SAVE := "user://freight-v1.json"
 const STAR_BONUS := 5
 const COUNT := 12
+const Inventory = preload("res://mining/inventory.gd")
+var bag := Inventory.new()
 var levels := [0,0,0,0]
 var bought := {}
 var cash := 0
@@ -85,7 +87,7 @@ func store(path: String = SAVE) -> bool:
 	if not file:
 		return false
 	file.store_string(JSON.stringify({"version":1,"levels":levels,"cash":cash,
-		"stars":stars,"audio":audio_on,"sold":sold}))
+		"stars":stars,"audio":audio_on,"sold":sold,"mining":bag.pack()}))
 	file.flush()
 	var success := file.get_error() == OK
 	file.close()
@@ -123,4 +125,6 @@ func restore(path: String = SAVE) -> bool:
 	sold = int(data.sold)
 	stars = data.stars.duplicate()
 	audio_on = data.audio
+	bag = Inventory.new()
+	bag.restore(data.get("mining"))
 	return true

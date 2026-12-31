@@ -23,6 +23,22 @@ var sprint := 0.0
 var tuck := 0.0
 var squat := 0.0
 var impact := 0.0
+var tool: Node3D
+var equipped := -1
+var swing_phase := -1.0
+
+func equip(level: int) -> void:
+	if level == equipped:
+		return
+	if tool:
+		tool.free()
+		tool = null
+	equipped = level
+	swing_phase = -1.0
+	if level >= 0:
+		tool = preload("res://mining/pickaxe.gd").new()
+		add_child(tool)
+		tool.build(level)
 
 func _ready() -> void:
 	waist = S.joint(self, Vector3.ZERO, "Spine")
@@ -109,19 +125,25 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 	# retracts into the collar so the pilot does not fold in half.
 	helmet.position.y = 0.80-0.069*squat
 	var hip_y := maxf(0.255,head_y-helmet.position.y*cos(lean))
+	# Plant the feet, wind up, drive the shoulder down at contact, then
+	# follow through. The strike lands at 56% of the swing cycle.
+	var wind := smoothstep(0.0,0.33,swing_phase)*(1.0-smoothstep(0.34,0.56,swing_phase))
+	var hit := smoothstep(0.34,0.56,swing_phase)*(1.0-smoothstep(0.64,1.0,swing_phase))
+	lean += 0.39*hit-0.13*wind
+	hip_y -= 0.09*hit
 	var hip_z := 0.196*squat+0.092*sprint+0.05*tuck
 	var brace := (1.0-pace)*squat
 	var weight := 0.028*swing + 0.037*brace + squat*0.038*swing
 	waist.position = Vector3(weight,hip_y,hip_z)
-	waist.rotation = Vector3(-lean,0.13*swing-0.21*brace,0.035*swing+0.04*brace)
-	helmet.rotation = Vector3(lean*0.95,0.20*brace-swing*0.1+(1-pace)*0.09*sin(clock*1.6),0.0)
+	waist.rotation = Vector3(-lean,0.13*swing-0.21*brace+0.30*hit-0.32*wind,0.035*swing+0.04*brace+0.14*wind-0.07*hit)
+	helmet.rotation = Vector3(lean*0.95,0.20*brace-swing*0.1-0.27*hit+0.30*wind+(1-pace)*0.09*sin(clock*1.6),0.0)
 	for i in range(2):
 		var side := float(2*i-1)
 		var lift := maxf(0,cos(step)*side)*pace*(1.0-tuck)
 		var air := clampf(vy/8.0,-1,1)
 		var heel := (0.088*brace if i==1 else 0.0)+lift*squat*0.062
 		var foot_y := 0.094+lift*(0.155+0.2*sprint-0.093*squat)+tuck*(0.084-side*0.052)+heel
-		var foot_z := -swing*stride*side+tuck*(0.086+side*(0.19+air*0.046))+0.214*side*brace
+		var foot_z := -swing*stride*side+tuck*(0.086+side*(0.19+air*0.046))+0.214*side*brace-0.117*side*(hit+wind)
 		var hip := Vector3(0.13*side+weight*0.62,hip_y,hip_z)
 		var ankle := Vector3((0.13+0.066*squat)*side,foot_y,foot_z)
 		_place_leg(i,hip,ankle)
@@ -130,6 +152,16 @@ func animate(dt: float, state: String, speed: float, vy: float, height: float) -
 		var reach := -0.44+side*0.3*brace-side*swing*0.49
 		arms[i].rotation = Vector3(lean+lerpf(arm,reach,squat),side*squat*0.19,side*(0.11+0.66*tuck+0.143*squat))
 		elbows[i].rotation.x = lerpf(0.32+0.26*pace+0.81*sprint+0.49*tuck,1.39+side*0.26*brace,squat)
+
+	if equipped>=0:
+		var exertion := wind+hit
+		arms[0].rotation.x += 0.83*wind-0.63*hit
+		elbows[0].rotation.x += 0.67*exertion
+		arms[1].rotation = Vector3(lean+0.19+wind*1.45+hit*0.85-0.28*swing,-0.11,0.24+wind*0.21)
+		elbows[1].rotation.x = 0.77+0.32*wind-0.64*hit
+		# Lock the grip to the animated glove, pivot the wrist independently.
+		tool.position = waist.transform*arms[1].transform*elbows[1].transform*Vector3(0,-0.254,0)
+		tool.rotation = Vector3(0.93+1.49*wind-0.68*hit-0.26*swing,-0.42+0.57*hit+0.54*wind,-0.19+0.15*hit)
 
 func _place_leg(i: int, hip: Vector3, ankle: Vector3) -> void:
 	# Two-link IK. Solve the knee along the forward perpendicular bisector.

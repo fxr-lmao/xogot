@@ -8,6 +8,7 @@ const S = preload("res://world/shapes.gd")
 @onready var ui = $HUD/Controls
 @onready var line = $Production
 @onready var jet = $Freighter
+var mine := preload("res://mining/mine.gd").new()
 var account := Economy.new()
 var pads := []
 var chimes := Sound.new()
@@ -29,6 +30,8 @@ func _ready() -> void:
 	ui.factory = self
 	ui.sound_on = account.audio_on
 	pilot.controls = ui
+	add_child(mine)
+	mine.setup(self)
 	add_child(panorama)
 	panorama.position = Vector3(0,13.5,19.8)
 	panorama.fov = 53.0
@@ -53,6 +56,10 @@ func refresh() -> void:
 		pad.sync(account)
 
 func _physics_process(dt: float) -> void:
+	if ui.travel_requested:
+		ui.travel_requested = false
+		mine.travel()
+	mine.advance(dt)
 	line.advance(dt)
 	if departure>=0:
 		departure -= dt
@@ -123,6 +130,8 @@ func _delivered(value: int, point: Vector3) -> void:
 	dirty = true
 	refresh()
 	ui.cash_flash = 1.0
+	if mine.active:
+		return
 	ui.popup(point,"+"+Economy.money(value),Color("51ffac"))
 	if message_delay<=0:
 		chimes.cue("income")
@@ -130,7 +139,8 @@ func _delivered(value: int, point: Vector3) -> void:
 	_burst(point-Vector3.UP*0.55,Color("62ffc7"),5)
 
 func _processed(_value: int, point: Vector3, tint: Color) -> void:
-	_burst(point,tint,4)
+	if not mine.active:
+		_burst(point,tint,4)
 
 func _burst(at: Vector3, tint: Color, count: int) -> void:
 	for i in range(count):
@@ -154,6 +164,27 @@ func _particles(dt: float) -> void:
 		data.part.rotation += Vector3(6,9,2.5)*dt
 		if data.life<0.18:
 			data.part.scale *= exp(-9*dt)
+
+func bag_action(action: String) -> void:
+	var bag = account.bag
+	if action=="sell":
+		var amount: int = bag.sell(account)
+		if amount==0:
+			return
+		ui.cash_flash = 1.0
+		ui.message("Ore sold   +"+Economy.money(amount),2)
+	elif action in ["pick","capacity"]:
+		if not bag.upgrade(account,action=="pick"):
+			chimes.cue("denied")
+			return
+		if mine.active:
+			pilot.rig.equip(bag.tool)
+		ui.message("New pickaxe equipped" if action=="pick" else "Bag upgraded")
+	else:
+		return
+	refresh()
+	chimes.cue("purchase")
+	_save()
 
 func _save() -> void:
 	if save_path.is_empty():
