@@ -137,7 +137,7 @@ func advance(dt: float) -> void:
 			closest_spent = gap
 			exhausted = rock
 	_update_particles(dt)
-	if not active:
+	if not active or game.arena.active:
 		return
 	if nearest!=last_focus:
 		last_focus = null
@@ -216,6 +216,8 @@ func _hit(rock, direction: Vector3) -> void:
 	game.chimes.cue("pick")
 	if broken and account.bag.collect(rock.kind):
 		game.chimes.cue("ore")
+		if account.bag.mined==1:
+			ui.message("Open Bag to load your first truck",3.0)
 		ui.popup(rock.global_position+Vector3.UP*1.48,"+1   "+Kit.ORES[rock.kind][0],Color(Kit.ORES[rock.kind][6]))
 		if account.bag.full():
 			ui.toast_time = 0.0

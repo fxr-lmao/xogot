@@ -8,8 +8,10 @@ const S = preload("res://world/shapes.gd")
 @onready var ui = $HUD/Controls
 @onready var line = $Production
 @onready var jet = $Freighter
+var arena := preload("res://mining/arena.gd").new()
 var mine := preload("res://mining/mine.gd").new()
 var account := Economy.new()
+var vehicle := preload("res://tycoon/truck.gd").new()
 var pads := []
 var chimes := Sound.new()
 var save_path := Economy.SAVE
@@ -36,6 +38,9 @@ func _ready() -> void:
 	pilot.landed_hard.connect(_landed)
 	add_child(mine)
 	mine.setup(self)
+	add_child(vehicle)
+	add_child(arena)
+	arena.setup(self)
 	apply_preferences()
 	add_child(panorama)
 	panorama.position = Vector3(0,13.5,19.8)
@@ -67,10 +72,19 @@ func refresh() -> void:
 func _physics_process(dt: float) -> void:
 	if ui.travel_requested and not ui.modal():
 		ui.travel_requested = false
+		arena.leave()
 		mine.travel()
+	if ui.boss_request>=0:
+		arena.start(ui.boss_request)
+		ui.boss_request = -1
 	mine.advance(dt)
+	if arena.active:
+		arena.advance(dt)
 	pilot.rig.suit.gauge(account.bag.size(),account.bag.CAPACITY[account.bag.backpack])
+	if account.truck.remaining>0:
+		dirty = true
 	line.advance(dt)
+	vehicle.sync(self)
 	if departure>=0:
 		departure -= dt
 		if departure<0:
@@ -211,12 +225,37 @@ func _particles(dt: float) -> void:
 
 func bag_action(action: String) -> void:
 	var bag = account.bag
+	var truck = account.truck
 	if action=="sell":
 		var amount: int = bag.sell(account)
 		if amount==0:
 			return
 		ui.cash_flash = 1.0
 		ui.message("Ore sold   +"+Economy.money(amount),2)
+	elif action=="load":
+		var moved: int = truck.transfer(bag)
+		if moved==0:
+			if truck.state!=truck.LOADING:
+				ui.message("Wait for the truck to return")
+			else:
+				ui.message("Truck full" if bag.size() else "Bag empty")
+			return
+		ui.message("Loaded %d   •   Send the truck to start processing"%moved,2.0)
+	elif action=="send":
+		if truck.state!=truck.LOADING:
+			return
+		if not truck.send(account):
+			ui.message("Install a dropper first" if account.rate()==0 else "Load the truck before sending")
+			return
+		ui.message("Truck en route   •   Watch the droppers at the airfield",2.0)
+	elif action=="truck":
+		if not truck.upgrade(account):
+			if truck.tier==truck.MODELS.size()-1:
+				ui.message("Truck fully upgraded")
+			else:
+				ui.message("Need "+Economy.money(truck.COST[truck.tier+1]-account.cash)+" more")
+			return
+		ui.message("New truck   •   "+truck.MODELS[truck.tier])
 	elif action in ["pick","capacity"]:
 		var pick := action=="pick"
 		if not bag.upgrade(account,pick):
