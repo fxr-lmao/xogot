@@ -1,22 +1,24 @@
 extends "res://mining/inventory.gd"
 
-# Ore stacks are the very same counters used by deposits and freight.
+# Keep existing ore counters and tool progress when importing older islands.
 # The other slots store island supplies. No copying between containers.
+const Layout = preload("res://islands/layout.gd")
 const MINERALS := ["aqua","amethyst","sunstone","ruby"]
-const ITEMS := ["pick","log","stone","seed","wheat","turf","plank","brick","lamp","mill","aqua","amethyst","sunstone","ruby"]
-const BAR := ["hand","seed","turf","plank","brick","lamp","mill","remove"]
+const ITEMS := ["pick","log","stone","seed","wheat","turf","plank","brick","lamp","mill","aqua","amethyst","sunstone","ruby","sapling"]
+const BAR := ["hand","seed","turf","plank","brick","lamp","mill","remove","sapling"]
 const BLOCKS := ["turf","plank","brick"]
 const PLACED := ["turf","plank","brick","lamp","mill"]
 const NAMES := {
 	"pick":"Pickaxe","log":"Cedar log","stone":"Stone","seed":"Wheat seed","wheat":"Wheat",
 	"turf":"Grass block","plank":"Cedar plank","brick":"Slate brick","lamp":"Tide lantern",
-	"mill":"Breeze mill","hand":"Gather","remove":"Reclaim",
+	"mill":"Breeze mill","hand":"Gather","remove":"Break","sapling":"Sapling",
 	"aqua":"Aquamarine","amethyst":"Amethyst","sunstone":"Sunstone","ruby":"Ruby"
 }
 const NOTES := {
-	"pick":"Equips automatically in Crystal Hollow. Upgrade it in Freight.",
+	"pick":"Hold Mine at the Kite Island quarry. Upgrade in Tools.",
 	"log":"Gather at a cedar. Cut into planks or make lanterns.",
 	"stone":"Break pale boulders at home. Craft bricks and grass blocks.",
+	"sapling":"Plant on open grass at home. A cedar grows in 36 seconds.",
 	"seed":"Plant on grass. Each crop yields wheat and fresh seed.",
 	"wheat":"Deliver to Pip or sell at the striped market stall.",
 	"turf":"Extend the island at its edge. Supports crops and buildings.",
@@ -31,8 +33,8 @@ const COSTS := {
 	"lamp":{"log":1,"aqua":1}, "mill":{"plank":6,"brick":4,"amethyst":1}
 }
 const YIELD_COUNT := {"plank":4,"turf":3,"brick":2,"lamp":1,"mill":1}
-const SELL := {"log":6,"stone":5,"wheat":18,"seed":2,"turf":3,"plank":2,"brick":3,"lamp":48,"mill":140}
-const BUY := {"seed":4,"turf":8,"log":16,"stone":12}
+const SELL := {"sapling":5,"log":6,"stone":5,"wheat":18,"seed":2,"turf":3,"plank":2,"brick":3,"lamp":48,"mill":140}
+const BUY := {"sapling":14,"seed":4,"turf":8,"log":16,"stone":12}
 const ORDERS := [
 	["Bakery run",{"wheat":3},95],
 	["Dock repairs",{"plank":8,"brick":4},130],
@@ -40,12 +42,21 @@ const ORDERS := [
 	["Sun tea",{"sunstone":1,"wheat":4},280],
 	["Ruby sails",{"ruby":1,"plank":6},390]
 ]
-var supplies := {"seed":6,"turf":10,"plank":6}
+var supplies := {"sapling":1,"seed":6,"turf":10,"plank":6}
 var jobs := 0
 var builds := {}
 var crops := {Vector3i(2,0,3):0.0,Vector3i(3,0,3):0.0,Vector3i(2,0,2):10.0}
-var cooldowns := {}
+var holes := {}
+var trees := {}
+var rocks := {}
+var quarry_timers := {}
 var selected := "hand"
+
+func _init() -> void:
+	for c in Layout.TREES:
+		trees[c] = 0.0
+	for c in Layout.ROCKS:
+		rocks[c] = true
 
 func ore_limit(_level: int) -> int:
 	return 9999
@@ -102,9 +113,9 @@ func deliver(book) -> bool:
 	jobs += 1
 	return true
 
-func unit_price(id: String, book) -> int:
+func unit_price(id: String) -> int:
 	var i := MINERALS.find(id)
-	return price(i,book.rate()) if i>=0 else SELL.get(id,0)
+	return price(i,0.0) if i>=0 else SELL.get(id,0)
 
 func trade(id: String, book, buy: bool, count: int) -> bool:
 	if count<=0:
@@ -115,7 +126,7 @@ func trade(id: String, book, buy: bool, count: int) -> bool:
 		book.cash -= BUY[id]*count
 		adjust(id,count)
 	else:
-		var unit := unit_price(id,book)
+		var unit := unit_price(id)
 		if unit==0 or amount(id)<count:
 			return false
 		book.cash += unit*count
@@ -131,7 +142,8 @@ func _rows(cells: Dictionary) -> Array:
 func pack() -> Dictionary:
 	var data := super.pack()
 	data.garden = {"supplies":supplies,"jobs":jobs,
-		"builds":_rows(builds),"crops":_rows(crops),"cooldowns":cooldowns}
+		"builds":_rows(builds),"crops":_rows(crops),"holes":_rows(holes),
+		"trees":_rows(trees),"rocks":_rows(rocks),"quarry":quarry_timers}
 	return data
 
 static func whole(n,limit: int) -> bool:
@@ -150,14 +162,41 @@ func restore(data) -> void:
 				supplies[id] = int(n)
 	if whole(garden.get("jobs"),2147483647):
 		jobs = int(garden.jobs)
-	if garden.get("cooldowns") is Dictionary:
-		for id in garden.cooldowns:
-			var seconds = garden.cooldowns[id]
-			if (seconds is float or seconds is int) and seconds>0 and seconds<=60:
-				cooldowns[id] = float(seconds)
-	# Validate coordinates and occupancy using the same rules as live placement.
-	var layout = preload("res://islands/layout.gd")
+	if garden.get("holes") is Array:
+		holes = Layout.restore_holes(garden.holes)
 	if garden.get("builds") is Array:
-		builds = layout.restore_blocks(garden.builds)
+		builds = Layout.restore_blocks(garden.builds,holes)
+		# Refund pieces inside the new portal islet when upgrading older saves.
+		if not garden.has("holes"):
+			for row in garden.builds.slice(0,Layout.MAX_BLOCKS):
+				if Layout._valid(row) and Layout.islet(Vector3i(row[0],row[1],row[2])) and row[3] in PLACED:
+					adjust(row[3],1)
 	if garden.get("crops") is Array:
-		crops = layout.restore_crops(garden.crops,builds)
+		crops = Layout.restore_crops(garden.crops,builds,holes)
+	if garden.get("trees") is Array:
+		trees.clear()
+		for row in garden.trees.slice(0,Layout.MAX_TREES):
+			if not Layout._valid(row) or not (row[3] is int or row[3] is float):
+				continue
+			var c := Vector3i(row[0],row[1],row[2])
+			if Layout.fertile(c,builds,holes) and not crops.has(c) and row[3]>=0 and row[3]<=Layout.SAPLING_TIME:
+				trees[c] = float(row[3])
+	if garden.get("rocks") is Array:
+		rocks.clear()
+		for row in garden.rocks.slice(0,Layout.ROCKS.size()):
+			if not Layout._valid(row):
+				continue
+			var c := Vector3i(row[0],row[1],row[2])
+			if c in Layout.ROCKS and Layout.fertile(c,builds,holes) and not crops.has(c) and not trees.has(c):
+				rocks[c] = true
+	elif garden.get("cooldowns") is Dictionary:
+		# In the first version, cleared home resources were on a respawn timer.
+		for c in Layout.TREES+Layout.ROCKS:
+			if garden.cooldowns.has(str(c.x)+"/"+str(c.z)):
+				trees.erase(c)
+				rocks.erase(c)
+	if garden.get("quarry") is Dictionary:
+		for key in garden.quarry:
+			var seconds = garden.quarry[key]
+			if (seconds is float or seconds is int) and seconds>0 and seconds<=60:
+				quarry_timers[key] = float(seconds)

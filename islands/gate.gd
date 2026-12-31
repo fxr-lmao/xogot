@@ -2,9 +2,9 @@ extends Node3D
 const S = preload("res://world/shapes.gd")
 const G = preload("res://mining/gems.gd")
 const M = preload("res://tycoon/machines.gd")
-const NAMES := ["Driftgarden","Crystal Hollow","Kite Market","Skypark"]
-const COLORS := ["58f7ae","c999ff","ffbc47","42ebff"]
-const GLYPH := [0,1,2,0]
+const NAMES := ["Driftgarden","Kite Island"]
+const COLORS := ["58f7ae","ffbc47"]
+const GLYPH := [0,2]
 var destination := 0
 var crown: Node3D
 var shimmer: Node3D
@@ -55,7 +55,7 @@ func build(target: int) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 18
 	label.outline_modulate = Color("1b2942")
-	label.visibility_range_end = 31.0
+	label.visibility_range_end = 60.0
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():

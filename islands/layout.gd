@@ -6,6 +6,11 @@ const HEIGHT := 7
 const MAX_BLOCKS := 480
 const MAX_CROPS := 72
 const GROW := 24.0
+const SAPLING_TIME := 36.0
+const MAX_TREES := 24
+const GATE := Vector3(0,0,-22)
+const MARKET_GATE := Vector3(0,0,6)
+const SPAWN_TILE := Vector3i(0,0,5)
 const SPAWN := Vector3(0,0.015,5)
 const TREES := [Vector3i(-5,0,3),Vector3i(-7,0,0),Vector3i(7,0,-1),Vector3i(-7,0,6),Vector3i(8,0,4)]
 const ROCKS := [Vector3i(5,0,1),Vector3i(-5,0,-1),Vector3i(6,0,5),Vector3i(-8,0,4)]
@@ -15,34 +20,36 @@ const SOLID := ["turf","brick","plank"]
 static func core(c: Vector3i) -> bool:
 	return c.y==0 and absi(c.x)<=10 and absi(c.z)<=8 and absi(c.x)+absi(c.z)<=15
 
+static func islet(c: Vector3i) -> bool:
+	var z := absi(c.z-int(GATE.z))
+	return absi(c.x)<=4 and z<=4 and absi(c.x)+z<=7
+
 static func protected(c: Vector3i) -> bool:
-	var foot := Vector3i(c.x,0,c.z)
-	# Keep the spawn, gate plaza, path and renewing deposits accessible.
-	return (absi(c.x)<=8 and c.z<=-4 and c.z>=-8) or (absi(c.x)<=1 and c.z>=-3 and c.z<=6) or foot in TREES or foot in ROCKS
+	return (c.x==SPAWN_TILE.x and c.z==SPAWN_TILE.z) or islet(c)
 
-static func below(c: Vector3i,blocks: Dictionary) -> String:
-	return "turf" if core(c) else blocks.get(c,"")
+static func below(c: Vector3i,blocks: Dictionary,holes: Dictionary) -> String:
+	return "turf" if core(c) and not holes.has(c) else blocks.get(c,"")
 
-static func supported(c: Vector3i,kind: String,blocks: Dictionary) -> bool:
+static func supported(c: Vector3i,kind: String,blocks: Dictionary,holes: Dictionary) -> bool:
 	if absi(c.x)>LIMIT or absi(c.z)>LIMIT or c.y<0 or c.y>HEIGHT:
 		return false
-	if protected(c) or core(c) or blocks.has(c):
+	if protected(c) or below(c,blocks,holes)!="":
 		return false
 	if c.y==0:
 		if kind in SOLID:
 			for side in SIDES:
-				if below(c+side,blocks) in SOLID:
+				if below(c+side,blocks,holes) in SOLID:
 					return true
 		return false
-	return below(c+Vector3i.DOWN,blocks) in SOLID
+	return below(c+Vector3i.DOWN,blocks,holes) in SOLID
 
-static func fertile(c: Vector3i,blocks: Dictionary) -> bool:
-	return not protected(c) and below(c,blocks)=="turf" and not blocks.has(c+Vector3i.UP)
+static func fertile(c: Vector3i,blocks: Dictionary,holes: Dictionary) -> bool:
+	return not protected(c) and below(c,blocks,holes)=="turf" and not blocks.has(c+Vector3i.UP)
 
-static func connected_after_removal(c: Vector3i,blocks: Dictionary) -> bool:
+static func connected_after_removal(c: Vector3i,blocks: Dictionary,holes: Dictionary) -> bool:
 	if c.y!=0:
 		return true
-	# Search from each adjacent deck section back to the permanent island.
+	# Search from each adjacent deck section back to intact ground.
 	for side in SIDES:
 		var root: Vector3i = c+side
 		if not blocks.has(root):
@@ -54,7 +61,7 @@ static func connected_after_removal(c: Vector3i,blocks: Dictionary) -> bool:
 			var cell: Vector3i = stack.pop_back()
 			for offset in SIDES:
 				var other: Vector3i = cell+offset
-				if core(other):
+				if other!=c and core(other) and not holes.has(other):
 					attached = true
 					break
 				if blocks.has(other) and not seen.has(other):
@@ -73,7 +80,16 @@ static func _valid(row) -> bool:
 			return false
 	return row[1]>=0 and row[1]<=HEIGHT
 
-static func restore_blocks(rows: Array) -> Dictionary:
+static func restore_holes(rows: Array) -> Dictionary:
+	var holes := {}
+	for row in rows.slice(0,357):
+		if _valid(row):
+			var c := Vector3i(row[0],row[1],row[2])
+			if core(c) and not protected(c):
+				holes[c] = true
+	return holes
+
+static func restore_blocks(rows: Array,holes: Dictionary) -> Dictionary:
 	var blocks := {}
 	var pending := {}
 	for row in rows.slice(0,MAX_BLOCKS):
@@ -83,19 +99,19 @@ static func restore_blocks(rows: Array) -> Dictionary:
 	while not pending.is_empty():
 		var count := pending.size()
 		for c in pending.keys():
-			if supported(c,pending[c],blocks):
+			if supported(c,pending[c],blocks,holes):
 				blocks[c] = pending[c]
 				pending.erase(c)
 		if pending.size()==count:
 			break
 	return blocks
 
-static func restore_crops(rows: Array,blocks: Dictionary) -> Dictionary:
+static func restore_crops(rows: Array,blocks: Dictionary,holes: Dictionary) -> Dictionary:
 	var crops := {}
 	for row in rows.slice(0,MAX_CROPS):
 		if not _valid(row) or not (row[3] is int or row[3] is float):
 			continue
 		var c := Vector3i(row[0],row[1],row[2])
-		if fertile(c,blocks) and row[3]>=0 and row[3]<=GROW:
+		if fertile(c,blocks,holes) and row[3]>=0 and row[3]<=GROW:
 			crops[c] = float(row[3])
 	return crops

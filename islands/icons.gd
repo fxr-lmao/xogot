@@ -54,6 +54,10 @@ static func item(ui,c: Vector2,r: float,id: String) -> void:
 			_poly(ui,c,r,[-1,0.46,-0.72,-0.53,0,-0.88,0.75,-0.45,1,0.51,0.23,0.87,-0.72,0.78],"8296b4")
 			_poly(ui,c,r,[-0.72,-0.53,0,-0.88,0.75,-0.45,0.11,-0.07],"c9deec")
 			_poly(ui,c,r,[0.75,-0.45,1,0.51,0.23,0.87,0.11,-0.07],"5e708e")
+		"sapling":
+			ui.draw_line(c+Vector2.DOWN*r,c+Vector2.UP*r*0.5,Color("de9057"),r*0.29,true)
+			for i in range(3):
+				_poly(ui,c+Vector2.DOWN*r*(0.56-i*0.47),r*(1.0-i*0.18),[-0.93,0,0,-1.06,0.93,0],["369164","56cb75","acf376"][i])
 		"seed":
 			ui.draw_circle(c+Vector2.DOWN*r*0.5,r*0.47,Color("f5ae64"),true,-1,true)
 			ui.draw_line(c+Vector2.DOWN*r*0.46,c-Vector2(0,0.42)*r,MINT,r*0.13,true)

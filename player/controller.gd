@@ -48,10 +48,13 @@ func _ready() -> void:
 	_camera_step(1.0)
 
 func reset() -> void:
-	position = spawn
+	reset_at(spawn,0.0)
+
+func reset_at(at: Vector3,heading: float) -> void:
+	position = at
 	velocity = Vector3.ZERO
-	rig.rotation.y = -0.78 if rig.equipped>=0 else 0.0
-	yaw = 0.0
+	rig.rotation.y = heading-0.78 if rig.equipped>=0 else heading
+	yaw = heading
 	pitch = -0.413 if rig.equipped>=0 else -0.47
 	speed = 0.0
 	camera_duck = 0.0

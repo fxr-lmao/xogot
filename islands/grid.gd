@@ -1,5 +1,7 @@
 extends MultiMeshInstance3D
 const L = preload("res://islands/layout.gd")
+var edges := []
+var center := Vector3i(100,0,100)
 
 func _ready() -> void:
 	multimesh = MultiMesh.new()
@@ -14,40 +16,43 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
 
-# One draw call for the complete editable surface, rebuilt only on edits
-# and tool changes. The highlighted fringe is where a bridge can begin.
+func follow(pack,foot: Vector3) -> void:
+	var cell := Vector3i(foot.round())
+	if cell!=center:
+		center = cell
+		sync(pack)
+
+# Only show nearby squares in the regular third-person view.
 func sync(pack) -> void:
+	edges.clear()
 	var cells := {}
 	var tool: String = pack.selected
 	visible = tool!="hand"
 	if not visible:
 		return
-	var blocks: Dictionary = pack.builds
-	if tool=="remove":
-		for c in blocks:
-			if not blocks.has(c+Vector3i.UP):
-				cells[c] = false
-		for c in pack.crops:
-			cells[c] = false
-	else:
-		for x in range(-11,12):
-			for z in range(-9,10):
-				var c := Vector3i(x,0,z)
-				if L.core(c):
-					if not L.protected(c) and not blocks.has(c+Vector3i.UP) and not pack.crops.has(c):
-						cells[c] = false
-				elif tool in L.SOLID and L.supported(c,tool,blocks):
+	for x in range(center.x-7,center.x+8):
+		for z in range(center.z-7,center.z+8):
+			var c := Vector3i(x,0,z)
+			if L.protected(c):
+				continue
+			var kind := L.below(c,pack.builds,pack.holes)
+			if kind=="":
+				if tool in L.SOLID and L.supported(c,tool,pack.builds,pack.holes):
 					cells[c] = true
-		for c in blocks:
-			if blocks[c] not in L.SOLID:
+					edges.append(c)
 				continue
-			if c.y==0 and tool in L.SOLID:
-				for side in L.SIDES:
-					if L.supported(c+side,tool,blocks):
-						cells[c+side] = true
-			if blocks.has(c+Vector3i.UP) or pack.crops.has(c):
+			while pack.builds.has(c+Vector3i.UP):
+				c += Vector3i.UP
+				kind = pack.builds[c]
+			if tool=="remove":
+				if not pack.rocks.has(c) and pack.trees.get(c,1)>0:
+					cells[c] = false
+			elif pack.crops.has(c) or pack.rocks.has(c) or pack.trees.has(c):
 				continue
-			if (tool=="seed" and blocks[c]=="turf") or (tool!="seed" and c.y<L.HEIGHT):
+			elif tool in ["seed","sapling"]:
+				if kind=="turf":
+					cells[c] = false
+			elif kind in L.SOLID and c.y<L.HEIGHT:
 				cells[c] = false
 	multimesh.instance_count = cells.size()
 	var i := 0

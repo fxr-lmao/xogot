@@ -4,8 +4,7 @@ const Icons = preload("res://islands/icons.gd")
 const Gate = preload("res://islands/gate.gd")
 const Economy = preload("res://tycoon/economy.gd")
 const Pack = preload("res://islands/inventory.gd")
-const PAGES := ["Items","Craft","Freight","Orders"]
-const TIPS := ["Build, plant and harvest","Mine and fight guardians","Trade with the couriers","Send ore by truck"]
+const PAGES := ["Items","Craft","Tools","Orders"]
 const INK := Color("10263c")
 const PANEL := Color("193751")
 const TILE := Color("254762")
@@ -29,12 +28,10 @@ func setup(host) -> void:
 func frame() -> Rect2:
 	return Rect2(ui.size*0.5-Vector2(455,319),Vector2(910,638))
 
-func regions(map: bool) -> Dictionary:
+func regions(guide: bool) -> Dictionary:
 	var p := frame().position
 	var buttons := {"close":Rect2(p+Vector2(831,12),Vector2(68,62))}
-	if map:
-		for i in range(4):
-			buttons[i] = Rect2(p+Vector2(32+i%2*431,108+floori(i/2.0)*225),Vector2(415,208))
+	if guide:
 		return buttons
 	for i in range(PAGES.size()):
 		buttons[PAGES[i]] = Rect2(p+Vector2(32+214*i,88),Vector2(202,51))
@@ -42,7 +39,7 @@ func regions(map: bool) -> Dictionary:
 		"Items":
 			for i in range(Pack.ITEMS.size()):
 				buttons["item_"+Pack.ITEMS[i]] = Rect2(p+Vector2(32+i%4*125,161+floori(i/4.0)*106),Vector2(117,98))
-			if item in Pack.BAR or item=="pick" or item in Pack.MINERALS or item in ["log","stone"]:
+			if (game.zone==game.HOME and item in Pack.BAR) or item=="pick" or item in Pack.MINERALS or item in ["log","stone"]:
 				buttons.use = Rect2(p+Vector2(566,375),Vector2(292,49))
 			if game.zone==game.MARKET:
 				if Pack.BUY.has(item):
@@ -50,33 +47,26 @@ func regions(map: bool) -> Dictionary:
 				if item!="pick":
 					buttons.sell = Rect2(p+Vector2(566,502),Vector2(141,55))
 					buttons.all = Rect2(p+Vector2(717,502),Vector2(141,55))
-			else:
-				buttons.market = Rect2(p+Vector2(566,490),Vector2(292,58))
 		"Craft":
 			for i in range(Pack.CRAFT.size()):
 				buttons["recipe_"+Pack.CRAFT[i]] = Rect2(p+Vector2(32,161+85*i),Vector2(344,76))
 			buttons.craft = Rect2(p+Vector2(422,497),Vector2(423,62))
-		"Freight":
-			for i in range(2):
-				buttons[["sell_ore","load"][i]] = Rect2(p+Vector2(32+219*i,413),Vector2(209,61))
-			buttons.send = Rect2(p+Vector2(32,486),Vector2(428,78))
-			buttons.pick = Rect2(p+Vector2(482,163),Vector2(396,171))
-			buttons.truck = Rect2(p+Vector2(482,353),Vector2(396,211))
+		"Tools":
+			buttons.pick = Rect2(p+Vector2(482,264),Vector2(396,171))
 		"Orders":
-			buttons["deliver" if game.zone==game.MARKET else "market"] = Rect2(p+Vector2(485,479),Vector2(358,68))
+			if game.zone==game.MARKET:
+				buttons.deliver = Rect2(p+Vector2(485,479),Vector2(358,68))
 	return buttons
 
-func press(point: Vector2,map: bool) -> void:
-	var areas := regions(map)
+func press(point: Vector2,guide: bool) -> void:
+	var areas := regions(guide)
 	if not frame().has_point(point) or areas.close.has_point(point):
 		ui.close_panels()
 		return
 	for key in areas:
 		if not areas[key].has_point(point):
 			continue
-		if map:
-			ui.destination = key
-		elif key in PAGES:
+		if key in PAGES:
 			page = key
 			ui.toast_time = 0
 		elif key.begins_with("item_"):
@@ -87,15 +77,10 @@ func press(point: Vector2,map: bool) -> void:
 			ui.toast_time = 0
 		elif key=="use":
 			if item in Pack.BAR:
-				if game.zone==game.HOME:
-					ui.close_panels()
-					ui.bar_choice = item
-				else:
-					ui.destination = game.HOME
+				ui.close_panels()
+				ui.bar_choice = item
 			else:
-				page = "Craft" if item in ["log","stone"] else "Freight"
-		elif key=="market":
-			ui.destination = game.MARKET
+				page = "Craft" if item in ["log","stone"] else "Tools"
 		else:
 			game.inventory_action(key,recipe if key=="craft" else item)
 		return
@@ -110,52 +95,48 @@ func _button(area: Rect2,label: String,col:=GREEN,px:=17) -> void:
 func _note(at: Vector2,words: String,width: int) -> void:
 	ui.draw_multiline_string(ui.face,at,words,HORIZONTAL_ALIGNMENT_CENTER,width,17,3,PALE,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND)
 
-func draw(map: bool) -> void:
+func draw(guide: bool) -> void:
 	var box := frame()
 	var p := box.position
-	var buttons := regions(map)
+	var buttons := regions(guide)
 	ui.draw_rect(Rect2(Vector2.ZERO,ui.size),Color("071526c9"))
 	ui._board(box,INK,Color("527990"),29)
-	_left(p+Vector2(35,45),"Portals" if map else "Inventory",31)
+	_left(p+Vector2(35,45),"Field guide" if guide else "Inventory",31)
 	_left(p+Vector2(277,46),Gate.NAMES[game.zone],18,GREEN)
 	ui._text(p+Vector2(698,45),Economy.money(game.account.cash),22,ORANGE)
 	ui._close_button(buttons.close.get_center())
-	if map:
-		_map(buttons)
+	if guide:
+		_guide(p)
 		return
 	for caption in PAGES:
 		_button(buttons[caption],caption,GREEN if caption==page else PANEL,19)
 	match page:
 		"Items": _items(p,buttons)
 		"Craft": _craft(p,buttons)
-		"Freight": _freight(p,buttons)
+		"Tools": _tools(p,buttons)
 		"Orders": _orders(p,buttons)
 	var hint := "Tap a stack to inspect it"
 	match page:
 		"Craft": hint = "Craft anywhere. Select a finished item at home to build."
-		"Freight": hint = "%d minerals mined   •   Shipped ore earns a %d× bonus"%[pack.mined,game.account.freight_multiplier()]
-		"Orders": hint = "Deliver the listed goods at Kite Market"
+		"Tools": hint = "%d crystals mined   •   Sell them at Kite Island or use them in recipes"%pack.mined
+		"Orders": hint = "Deliver the listed goods at Kite Island"
 	if game.zone==game.MARKET and page=="Items":
-		hint = "Kite Market   •   Choose a stack to buy or sell"
+		hint = "Kite Island   •   Choose a stack to buy or sell"
 	ui._text(p+Vector2(455,607),ui.toast if ui.toast_time>0 else hint,17,GREEN if ui.toast_time>0 else PALE)
 
-func _map(b: Dictionary) -> void:
-	for i in range(4):
-		var card: Rect2 = b[i]
-		var p := card.position
-		var tint := Color(Gate.COLORS[i])
-		ui._board(card,PANEL,tint,21)
-		var c := p+Vector2(70,97)
-		ui.draw_circle(c,43,INK,true,-1,true)
-		ui.draw_circle(c,41,tint,false,4,true)
-		ui.draw_arc(c,49,ui.time,ui.time+2.4,32,tint,3,true)
-		ui.draw_arc(c,49,ui.time+PI,ui.time+PI+2.4,32,tint,3,true)
-		Icons.item(ui,c,25,["seed","amethyst","wheat","aqua"][i])
-		_left(p+Vector2(142,45),Gate.NAMES[i],24)
-		_left(p+Vector2(142,85),TIPS[i],16,PALE)
-		var label := "Travel   ›" if game.zone!=i else "Return to spawn"
-		_button(Rect2(p+Vector2(142,120),Vector2(236,53)),label,tint,18)
-	ui._text(frame().position+Vector2(455,589),"Walk through a glowing arch or choose a destination here",18,PALE)
+func _guide(p: Vector2) -> void:
+	var steps := [
+		["plank","Build a bridge","Follow the path to the edge. Select grass or planks and tap the + squares to cross the nine-block gap."],
+		["turf","Shape your island","Tap terrain with Break to collect it. Drag to look around. The gold spawn square stays in place."],
+		["sapling","Grow a forest","Select Hand and hold Chop or Mine near a resource. Home rocks are finite. Plant saplings on grass to grow cedars."],
+		["amethyst","Visit Kite Island","Walk through the gold arch. Follow the rails right to Sunrise Quarry. The green portal leads back to your bridge."]
+	]
+	for i in range(steps.size()):
+		var at := p+Vector2(31,100+i*127)
+		ui._board(Rect2(at,Vector2(848,115)),PANEL,Color.TRANSPARENT,17,0)
+		Icons.item(ui,at+Vector2(57,57),28,steps[i][0])
+		_left(at+Vector2(112,29),steps[i][1],21,GREEN)
+		ui.draw_multiline_string(ui.face,at+Vector2(112,68),steps[i][2],HORIZONTAL_ALIGNMENT_LEFT,690,18,2,WHITE,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND)
 
 func _items(p: Vector2,b: Dictionary) -> void:
 	for id in Pack.ITEMS:
@@ -172,18 +153,16 @@ func _items(p: Vector2,b: Dictionary) -> void:
 	var center := p+Vector2(712,216)
 	Icons.item(ui,center,36,item)
 	ui._text(center+Vector2(0,62),pack.title(item)+"   ×%d"%pack.amount(item),20)
-	_note(p+Vector2(564,316),Pack.NOTES.get(item,"Use in recipes, sell at the market or send by truck."),295)
+	_note(p+Vector2(564,316),Pack.NOTES.get(item,"Mine at Sunrise Quarry. Sell at the market or use in recipes."),295)
 	if b.has("use"):
-		var action := "Select on hotbar" if game.zone==game.HOME else "Travel home to use"
+		var action := "Select on hotbar"
 		if item not in Pack.BAR:
-			action = "See recipes" if item in ["log","stone"] else "Open freight"
+			action = "See recipes" if item in ["log","stone"] else "View tools"
 		_button(b.use,action)
-	if b.has("market"):
-		_button(b.market,"Travel to market",ORANGE)
 	if b.has("buy"):
 		_button(b.buy,"Buy one   "+Economy.money(Pack.BUY[item]),ORANGE)
 	if b.has("sell"):
-		var price: int = pack.unit_price(item,game.account)
+		var price: int = pack.unit_price(item)
 		var n: int = pack.amount(item)
 		_button(b.sell,"Sell  "+Economy.money(price),GREEN if n else TILE,15)
 		_button(b.all,"All  "+Economy.money(price*n),GREEN if n else TILE,15)
@@ -211,40 +190,18 @@ func _craft(p: Vector2,b: Dictionary) -> void:
 	var ready: bool = pack.enough(Pack.COSTS[recipe])
 	_button(b.craft,"Craft   ×%d"%Pack.YIELD_COUNT[recipe] if ready else "Missing ingredients",GREEN if ready else TILE,20)
 
-func _freight(p: Vector2,b: Dictionary) -> void:
-	var book = game.account
-	var truck = book.truck
+func _tools(p: Vector2,b: Dictionary) -> void:
+	ui._board(Rect2(p+Vector2(32,162),Vector2(416,412)),PANEL,Color.TRANSPARENT,19,0)
+	ui._text(p+Vector2(240,211),"Sunrise Quarry",24)
 	for i in range(4):
-		var row := p+Vector2(32,165+i*60)
-		ui._board(Rect2(row,Vector2(428,51)),PANEL,Color.TRANSPARENT,13,0)
-		ui._gem(row+Vector2(26,25),16,i)
-		_left(row+Vector2(54,25),pack.ORES[i][0],17)
-		ui._text(row+Vector2(224,25),"×%d"%pack.stock[i],17)
-		ui._text(row+Vector2(341,25),Economy.money(pack.price(i,book.rate()))+" each",15,ORANGE)
-	var value: int = pack.value(book.rate())
-	_button(b.sell_ore,"Sell ore  "+Economy.money(value),ORANGE if value>0 else TILE,16)
-	var amount := mini(pack.size(),truck.space())
-	_button(b.load,"Load truck   +%d"%amount,GREEN if amount else TILE)
-	var status := "Send truck   •   %d ores"%truck.size()
-	if book.rate()==0:
-		status = "Install a Skypark dropper first"
-	elif truck.state==truck.OUTBOUND:
-		status = "To Skypark   %ds"%ceili(truck.remaining)
-	elif truck.state==truck.RETURNING:
-		status = "Returning   %ds"%ceili(truck.remaining)
-	elif truck.state==truck.UNLOADING:
-		status = "Processing   •   %d left"%truck.size()
-	var ready: bool = book.rate()>0 and truck.state==truck.LOADING and truck.size()>0
-	_button(b.send,status,GREEN if ready else TILE,19)
+		var row := p+Vector2(56,282+i*69)
+		ui._gem(row,17,i)
+		_left(row+Vector2(42,0),pack.ORES[i][0],18)
+		ui._text(row+Vector2(221,0),"×%d"%pack.stock[i],17)
+		ui._text(row+Vector2(312,0),Economy.money(pack.ORES[i][2]),17,ORANGE)
+	Icons.item(ui,p+Vector2(680,203),34,"pick")
 	ui._upgrade_card(b.pick,pack.tool,pack.PICK_COST,["Steel pick","Gold pick","Prism pick"],true)
-	var models := []
-	for i in range(truck.MODELS.size()):
-		models.append("%s · %d slots"%[truck.MODELS[i],truck.CAPACITY[i]])
-	ui._upgrade_card(b.truck,truck.tier,truck.COST,models)
-	for i in range(4):
-		var c: Vector2 = b.truck.position+Vector2(52+i*82,182)
-		ui._gem(c,12,i)
-		ui._text(c+Vector2(26,0),str(truck.stock[i]),16)
+	_note(p+Vector2(493,484),"Hold Mine near a deposit. Upgraded tools cut down the time between swings.",374)
 
 func _orders(p: Vector2,b: Dictionary) -> void:
 	var order: Array = pack.order()
@@ -262,7 +219,7 @@ func _orders(p: Vector2,b: Dictionary) -> void:
 	_left(p+Vector2(485,210),order[0],25)
 	_left(p+Vector2(485,256),"Reward   +"+Economy.money(order[2]),20,ORANGE)
 	_cost(p+Vector2(485,331),order[1],359)
-	if b.has("market"):
-		_button(b.market,"Travel to Kite Market")
-	else:
+	if b.has("deliver"):
 		_button(b.deliver,"Deliver order",GREEN if pack.enough(order[1]) else TILE,20)
+	else:
+		_note(p+Vector2(485,511),"Cross the bridge and enter the gold portal to deliver this order.",358)

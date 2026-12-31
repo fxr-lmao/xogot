@@ -1,46 +1,48 @@
 # Driftgarden
 
-An original single-player island sandbox for Xogot on iPad and Godot 4. Grow wheat, build bridges, mine crystals and sell your harvest at a floating market. Your island and the Skypark factory share an inventory and a wallet.
+A single-player island sandbox for Xogot on iPad and Godot 4. Dig up the ground, grow a forest and build a bridge to the portal on Lantern Rock. Across the portal, Kite Island has a market and an outdoor mining zone.
 
 ## Open on iPad
 
-1. Download the project ZIP. On GitHub select the branch containing `Driftgarden.tscn` and use **Code → Download ZIP**.
-2. Tap the ZIP in **Files → Downloads**. Find the extracted folder that directly contains `project.godot`.
-3. Copy that whole folder to **On My iPad → Xogot**. Keep the older project in a separate folder as a backup.
-4. Reopen Xogot. Select **Skypark Tycoon**, let the first import finish and tap **▶ Play Project**. This starts `Driftgarden.tscn`. The project keeps its older name so it can find your Skypark save.
+1. Download the ZIP and tap it in **Files** to extract it. Find the folder containing `project.godot`.
+2. Copy that whole folder to **On My iPad → Xogot**. Keep the previous version in a separate folder.
+3. Select **Driftgarden** in Xogot, wait for the import and choose **Play Project**. This runs `Driftgarden.tscn`.
 
 See [Xogot’s import guide](https://docs.xogot.com/documentation/xogot/getting-started/) for details.
 
-## Your first delivery
+## Reach the main island
 
-1. Face the three arches and look to the right of the path. With **Hand** selected, move near the outlined wheat and tap **Harvest**. Two plants start ripe and a third ripens after about ten seconds.
-2. Collect three wheat. Tap the **seed** slot, then tap empty grass to plant. Each crop takes 24 seconds to grow and gives one wheat and two seeds when picked by hand. Tap **Done** to walk through a portal.
-3. Walk through the gold arch to **Kite Market**. Tap **Trade → Orders → Deliver order** to give Pip the wheat and earn $95. Each delivery unlocks the next request in a cycle of five. Use **Items** at the market to buy supplies or sell a stack.
-4. Take the green arch home. Chop a cedar for three logs or break a pale boulder for three stone. Step away and they return after 22 and 16 seconds respectively.
-5. Try making a **Breeze mill**. You start with six planks. Turn two stone into four bricks, then take the violet arch to mine an amethyst. Craft the mill and place it near planted wheat. It harvests and replants within four squares, even while you explore other islands.
+1. Follow the tan path to the edge. The gold portal stands on a smaller island across a **nine-block gap**. You start with ten grass blocks and six cedar planks.
+2. Choose grass or planks. Tap the **+** squares over the gap to place blocks, walking forward as you build. Swipe to look around. Placing and breaking use the regular third-person view.
+3. Walk through the arch. The animated crossing places you two metres in front of the green portal, facing the market on **Kite Island**. Walk back through the green arch to return to Lantern Rock beside your bridge.
+4. Follow the rails to the right for **Sunrise Quarry**. Hold **Mine** by the highlighted boulder or deposit. The quarry supplies stone, aquamarine, amethyst, sunstone and ruby. Deposits refill after 11–28 seconds once you step clear.
+5. Tap **Trade** on Kite Island. Choose **Items** to sell materials or buy supplies. Use **Orders** to deliver three wheat to Pip for $95 and open the next request.
 
-## Travel and controls
+## Build, farm and gather
 
-Walk through an arch or tap **Portals** and choose a destination. The green return arches lead home. Choosing your current island returns you to its spawn point.
+Use the left stick to move and drag the world to orbit the camera. Tap a square directly, or aim the centre dot and use the action button. Dragging to turn cancels placement. Tap **Done** or **Hand** to stop building. The **Guide** button gives tips wherever you are.
 
-| Destination | Arch at home | What to do |
+| Slot | Item | Action |
 | --- | --- | --- |
-| Driftgarden | Home | Gather, plant, craft and expand your island |
-| Crystal Hollow | Violet, left | Hold **Mine** by a deposit or challenge the two guardians |
-| Kite Market | Gold, centre | Trade supplies, sell crystals and fill Pip’s orders |
-| Skypark | Blue, right | Install the free first dropper, send ore by truck and build the airfield |
+| 1 | Hand | Harvest wheat or hold **Chop** or **Mine** on a highlighted resource |
+| 2 | Wheat seed | Plant on grass. Harvest after 24 seconds for one wheat and two seeds |
+| 3–5 | Grass, planks, bricks | Extend the edge, repair holes or stack blocks |
+| 6 | Tide lantern | Place a light |
+| 7 | Breeze mill | Harvest and replant wheat within four squares |
+| 8 | Break | Collect ground, placed blocks, crops or young saplings |
+| 9 | Sapling | Plant on open grass to grow a cedar in 36 seconds |
 
-Use the left stick to move and drag the world to look around. On a keyboard, use WASD, Space to jump and E to gather, trade or mine. Press I or B for **Inventory**, T then 1–4 to travel in the order above, and V to toggle building at home.
+Hold the action button through several tool swings. The gold ring shows progress. Releasing early or moving interrupts the action. A boulder gives three stone and a cedar gives three logs and a sapling. **Home rocks never respawn.** To replace a felled tree, plant a sapling on grass. You can buy more saplings at the market.
 
-Tap a slot or press **1–8** to select Hand, seed, grass block, cedar plank, slate brick, Tide lantern, Breeze mill or Remove. In build mode, hold and drag to aim, then release on a square to place. Tap **+** at the edge to start a bridge or tap a block to build up. **Remove** returns placed pieces and seeds. Take the top piece first and keep bridges connected to land. Use **Hand**, **Done** or Escape to leave build mode.
+Breaking a ground tile opens a hole you can fall through. The gold spawn square and the portal island stay intact. Clear the top of a block before taking its support. Leave bridges connected to the ground. If you fall, you return to your island checkpoint.
 
-The centre path, portals and renewable resources stay clear. The build area extends 24 squares from the centre in each direction. You can build seven levels up and have up to 480 placed pieces and 72 crops.
+The building area extends 24 squares from the centre in each direction. You can build seven levels up and have up to 480 placed pieces, 72 crops and 24 trees.
+
+On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 for the hotbar, I or B for inventory, V for Build or Trade and T for the guide. Escape closes a panel or exits building.
 
 ## Inventory and crafting
 
-**Items** shows your tool and material stacks. The inventory holds 9,999 crystals across all four ore types. Wood, stone, crops and crafted goods have separate stacks. **Freight** lets you sell ore, load or dispatch a truck, and upgrade the pickaxe and truck. Once you use ore in a recipe or load it on a truck, it leaves the stack.
-
-Open **Inventory → Craft** anywhere to make these items.
+**Items** holds separate stacks of supplies and up to 9,999 crystals across the four ore types. **Tools** lets you upgrade the pick with coins after mining enough crystals. **Orders** shows the next delivery. Open **Craft** anywhere to use the following recipes.
 
 | Ingredients | Result |
 | --- | --- |
@@ -50,11 +52,40 @@ Open **Inventory → Craft** anywhere to make these items.
 | 1 cedar log and 1 aquamarine | 1 Tide lantern |
 | 6 cedar planks, 4 slate bricks and 1 amethyst | 1 Breeze mill |
 
-## Saves and classic mode
+## Saves
 
-On first launch, Driftgarden imports progress from a valid `user://freight-v1.json` if available. It leaves that file intact and saves separately to `user://driftgarden-v1.json`. Placed pieces, crops, inventory, orders and regrowth timers persist alongside mining and factory progress. Growth and production advance during play only.
+The project is now called **Driftgarden**. Progress lives in `user://driftgarden-v1.json`. On first launch the game looks for the previous Driftgarden save under the older Skypark Tycoon name, then tries the older freight save if accessible. It leaves the old files in place. Save access depends on how the device stores imported projects.
 
-To play the original mode, open `Skypark.tscn` and choose **Play Current Scene**. The reference below describes that scene’s controls, bag upgrades and save file. In Driftgarden, use **Portals** for travel and **Inventory → Freight** for ore and upgrades.
+Changes to terrain, structures, harvested resources, saplings, crops, quarry timers, orders and inventory persist. Plants grow and quarry deposits refill during play only. Harvested resources that were still on a cooldown in an older island save stay cleared.
+
+## Editing
+
+- `Driftgarden.tscn` is the standalone game scene. `islands/adventure.gd` handles travel between the garden and Kite Island.
+- `islands/garden.gd`, `layout.gd` and `grid.gd` handle terrain edits, crops, placement checks and edge markers.
+- `islands/gathering.gd` runs tool swings, sapling growth and quarry replenishment. `art.gd` builds the islands and `gate.gd` builds the arches.
+- `islands/inventory.gd` defines stacks, recipes, prices and orders. `hud.gd`, `panels.gd` and `icons.gd` draw controls and menus.
+
+Skypark, Crystal Hollow, freight and guardian fights are inactive. Their original files and regression tests remain in the repository.
+
+## Tests
+
+Run these commands from the project folder on a computer with Godot 4.7.2 or later. All seven test suites use isolated saves and return a nonzero exit code if a check fails.
+
+```sh
+godot --headless --editor --import
+godot --headless --fixed-fps 60 --script tests/smoke.gd
+godot --headless --fixed-fps 60 --script tests/factory.gd
+godot --headless --fixed-fps 60 --script tests/mining.gd
+godot --headless --fixed-fps 60 --script tests/polish.gd
+godot --headless --fixed-fps 60 --script tests/freight.gd
+godot --headless --fixed-fps 60 --script tests/guardians.gd
+godot --headless --fixed-fps 60 --script tests/garden.gd
+```
+
+The garden suite checks the third-person camera, touch controls, terrain collision, bridge traversal, both portal exits, timed gathering, the quarry, farming, crafting, trade and saves. The other suites exercise the preserved classic scene. The tests use headless Godot on Linux. They do not verify iPad hardware or Metal rendering.
+
+<details>
+<summary>Archived reference for the separate Skypark.tscn scene</summary>
 
 ## Classic Skypark Tycoon reference
 
@@ -161,40 +192,4 @@ The game stores progress in `user://freight-v1.json`. It saves purchases and sal
 
 Existing Skypark Tycoon saves keep their progress. Saves from before mining start with a steel pickaxe and an empty bag. Earlier builds did not store damaged rocks or remaining timers, so those deposits start at full health on your first visit after updating. Opening an older build that uses the same save can overwrite newer fields.
 
-## Editing
-
-- `Driftgarden.tscn` inherits `Skypark.tscn`. The island scripts are in `islands/`.
-- `adventure.gd` manages travel, save migration and interactions. `gate.gd` builds the portals and `art.gd` builds the islands.
-- `garden.gd` handles gathering, building and farming. `layout.gd` checks placement and save data. `grid.gd` marks editable squares.
-- `inventory.gd` defines stacks, recipes, prices and orders. `hud.gd`, `panels.gd` and `icons.gd` draw the touch controls and menus.
-
-The project uses GDScript, the Mobile renderer and procedural geometry. No third-party plug-ins or asset packs are required.
-
-- Select **Pilot** in `Skypark.tscn` to adjust speed, jump velocity and camera distance. Move course props or stars directly in the scene tree.
-- Change prices, upgrade order and multipliers in `tycoon/economy.gd`. Keep purchase IDs stable when changing their effects.
-- `tycoon/line.gd` advances the belts and reusable cargo pool. `tycoon/machines.gd` defines the machinery, lights and conveyor shader.
-- `tycoon/freight.gd` tracks capacity, travel and unpaid cargo. `tycoon/truck.gd` builds the vehicle and moves it between the railway and ore lift.
-- `mining/arena.gd` runs combat, attack warnings and rewards. `mining/guardian.gd` builds and animates the bosses.
-- `tycoon/switch.gd` handles pressure plates and footfall detection. `interface/controls.gd` draws labels and manages separate touch IDs.
-- `player/suit.gd` builds and caches the flight suit meshes. `flight_suit.gdshader` and `visor.gdshader` control materials and facial animation. `interface/locker.gd` renders the interactive pilot preview only while the menu is open.
-- `player/animator.gd` controls stride, knee placement, landing and crouch transitions. `player/controller.gd` changes the capsule from 1.86 m standing to 1.80 m walking, 1.70 m running, 1.53 m airborne and 1.22 m crouched.
-- `mining/mine.gd` places the veins and handles targeting, strike timing and debris. `mining/deposit.gd` controls break points and respawns. `mining/inventory.gd` contains the ore table, prices, pickaxe stats, bag tiers and save fields.
-- `mining/cavern.gd`, `mining/gems.gd` and `mining/pickaxe.gd` generate the mine scenery, faceted crystals and equipment.
-- `world/game.gd` connects the systems. `world/freighter.gd` handles the cargo aircraft, and `tycoon/chimes.gd` synthesizes the sound cues.
-
-### Tests
-
-Run these commands from the project folder on a computer with Godot 4.7.2 or later. All seven test suites use isolated saves and return a nonzero exit code if a check fails.
-
-```sh
-godot --headless --editor --import
-godot --headless --fixed-fps 60 --script tests/smoke.gd
-godot --headless --fixed-fps 60 --script tests/factory.gd
-godot --headless --fixed-fps 60 --script tests/mining.gd
-godot --headless --fixed-fps 60 --script tests/polish.gd
-godot --headless --fixed-fps 60 --script tests/freight.gd
-godot --headless --fixed-fps 60 --script tests/guardians.gd
-godot --headless --fixed-fps 60 --script tests/garden.gd
-```
-
-The movement suite injects simulated multi-touch events and runs the real physics scene. The factory suite advances production without granting test money, buys all twelve upgrades, checks parcel payouts and verifies save restoration. The mining suite checks touch input, swing timing, break points, full bags, safe respawns, equipment, sales, travel and legacy saves. The polish suite checks the wardrobe, camera settings, menu input, purchase confirmation, swing buffering and ore persistence. The freight suite checks partial loads, truck upgrades, restarts during shipping and exact payouts. The guardians suite plays both fights using the pilot controller and checks dodging, defeat, rewards and travel. The garden suite checks stacked inventory, legacy progress, building, farming, recipes, market trades, portals and reloading the island. The suites run headlessly on Linux with Godot 4.7.2. iPad hardware and Metal rendering remain unverified.
+</details>
