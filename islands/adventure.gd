@@ -39,6 +39,7 @@ func _ready() -> void:
 	ui.factory = self
 	pilot.controls = ui
 	pilot.took_off.connect(func(): chimes.cue("launch"))
+	pilot.camera.near = 0.13
 	default_distance = pilot.camera_distance
 	apply_preferences()
 	ui.panels.setup(ui)
@@ -56,8 +57,8 @@ func _ready() -> void:
 	village.hide()
 	pilot.spawn = home.to_global(Layout.SPAWN)
 	pilot.reset()
-	ui.message("Harvest three wheat   •   Bridge to the gold portal",5)
 	if first:
+		ui.message("Harvest the wheat, then bridge to the gold portal",5)
 		_save()
 
 func apply_preferences() -> void:
@@ -93,6 +94,7 @@ func _travel(dt: float) -> void:
 	transit += dt/TRANSIT_TIME
 	if zone!=destination and transit>=0.5:
 		zone = destination
+		ui.align_navigation()
 		home.visible = zone==HOME
 		village.visible = zone==MARKET
 		var exit_gate = portals[zone]

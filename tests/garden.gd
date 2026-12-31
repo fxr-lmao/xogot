@@ -23,6 +23,28 @@ func check(ok: bool,label: String) -> void:
 		push_error(label)
 		failed += 1
 
+# Verify the visual floor separately from the physics raycasts. Every
+# horizontal triangle must point up, with exactly 1 m² per occupied cell.
+func surface_cells(parent: Node3D) -> Dictionary:
+	var points: PackedVector3Array = parent.get_node("Ground").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var areas := {}
+	for i in range(0,points.size(),3):
+		var a := points[i]
+		var b := points[i+1]
+		var c := points[i+2]
+		if a.y!=0 or b.y!=0 or c.y!=0:
+			continue
+		var cell := Vector3i(((a+b+c)/3.0).round())
+		var area := (c-a).cross(b-a).y*0.5
+		if area<=0.0:
+			return {}
+		areas[cell] = areas.get(cell,0.0)+area
+	return areas
+
+func single_floor(parent: Node3D,expected: int) -> bool:
+	var areas := surface_cells(parent)
+	return areas.size()==expected and areas.values().all(func(v): return is_equal_approx(v,1.0))
+
 func frames(n: int) -> void:
 	for i in range(n):
 		await physics_frame
@@ -149,8 +171,25 @@ func run() -> void:
 	check(game.zone==game.HOME and home.visible and not game.village.visible and inv is Pack,"new scene starts at home with stacked inventory")
 	check(not game.has_node("Production") and not game.has_node("Island") and not game.get("mine") and game.portals.size()==2,"no Skypark, cavern or alternate portal")
 	check(game.gathering.action=="Harvest" and game.pilot.camera.current,"ripe wheat and a usable camera on arrival")
+	var market_tiles := 0
+	for z in range(-26,20):
+		market_tiles += 2*mini(30,42-absi(z+4))+1
+	check(single_floor(game.village.get_node("Terraces"),market_tiles),"one top surface across grass, paving and the quarry")
+	check(single_floor(home.get_node("Lantern Rock"),77),"one continuous floor on the portal islet")
+	check(single_floor(home.rows[1],21),"garden path and grass meet on a single plane")
+	tap(ui.centers.pilot)
+	check(ui.locker.active and ui.locker.model.suit.sprout and game.pilot.rig.suit.brush,"outfit opens the animated fox preview")
+	tap(ui.locker.regions().hit.get_center())
+	check(ui.show_hitbox,"hitbox overlay is available in the outfit panel")
+	tap(ui.locker.regions().hit.get_center())
+	tap(ui.locker.regions().done.get_center())
 	var gate_label: Vector2 = game.pilot.camera.unproject_position(game.portals[0].global_position+Vector3.UP*4.17)
 	check(gate_label.y>108 and gate_label.y<ui.size.y-150,"portal label in view at landscape spawn")
+	tap(ui.centers.view)
+	await frames(4)
+	check(home.building and home.border.visible,"default build crosshair selects a square within reach")
+	tap(ui.centers.view)
+	await frames(4)
 	tap(ui.centers.travel)
 	await frames(4)
 	check(ui.guide_open and ui.panels.regions(true).size()==1,"field guide cannot teleport around the bridge")
@@ -231,6 +270,7 @@ func run() -> void:
 	var hole := Vector3i(1,0,1)
 	tap(square(hole))
 	await frames(3)
+	check(single_floor(home.rows[1],20) and not surface_cells(home.rows[1]).has(Vector3i(1,0,0)),"digging removes the matching square from the visual floor")
 	check(inv.holes.has(hole) and inv.amount("turf")==11 and not floor_at(hole),"breaking original turf opens a real hole")
 	tap(square(hole))
 	await frames(4)
@@ -244,6 +284,7 @@ func run() -> void:
 	await select("turf")
 	tap(square(hole))
 	await frames(4)
+	check(single_floor(home.rows[1],21),"repair restores one surface to the visual floor")
 	check(not inv.holes.has(hole) and inv.amount("turf")==10 and floor_at(hole),"a grass block repairs the hole and collision")
 	await select("remove")
 	tap(square(hole))

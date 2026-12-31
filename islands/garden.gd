@@ -26,7 +26,7 @@ func setup(root_game) -> void:
 	Art.sky(self,rng,false)
 	Art.portal_islet(self)
 	for z in range(-8,9):
-		rows[z] = Art.turf_row(self,z,pack.holes)
+		rows[z] = Art.turf_row(self,z,pack)
 	add_child(grid)
 	for c in pack.builds:
 		_build(c)
@@ -98,6 +98,8 @@ func harvest(c: Vector3i,automatic := false) -> void:
 		pack.crops.erase(c)
 		fields[c].queue_free()
 		fields.erase(c)
+		if Layout.core(c):
+			_redraw_row(c.z)
 		grid.sync(pack)
 	var at := to_global(Vector3(c))
 	if visible:
@@ -202,13 +204,16 @@ func problem(c: Vector3i,id: String) -> String:
 	return ""
 
 func _redraw_row(z: int) -> void:
+	if not rows.has(z):
+		return
 	rows[z].queue_free()
-	rows[z] = Art.turf_row(self,z,pack.holes)
+	rows[z] = Art.turf_row(self,z,pack)
 
 func place(c: Vector3i) -> void:
 	if not building or not visible or game.ui.modal():
 		return
 	var id: String = pack.selected
+	var was_hole: bool = pack.holes.has(c)
 	var error := problem(c,id)
 	if not error.is_empty():
 		game.ui.message(error)
@@ -235,7 +240,6 @@ func place(c: Vector3i) -> void:
 		else:
 			pack.adjust("turf",1)
 			pack.holes[c] = true
-			_redraw_row(c.z)
 	else:
 		pack.adjust(id,-1)
 		if id in Layout.GROW:
@@ -245,10 +249,14 @@ func place(c: Vector3i) -> void:
 			game.gathering.plant(c,id)
 		elif id=="turf" and pack.holes.has(c):
 			pack.holes.erase(c)
-			_redraw_row(c.z)
 		else:
 			pack.builds[c] = id
 			_build(c)
+	if Layout.core(Vector3i(c.x,0,c.z)) and c.y<=1:
+		_redraw_row(c.z)
+		if was_hole!=pack.holes.has(c):
+			_redraw_row(c.z-1)
+			_redraw_row(c.z+1)
 	grid.sync(pack)
 	game.ui.toast_time = 0
 	game.chimes.cue("pick" if id=="remove" else "star")

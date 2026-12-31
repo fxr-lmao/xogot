@@ -100,3 +100,42 @@ static func item(ui,c: Vector2,r: float,id: String) -> void:
 				var d := Vector2.UP.rotated(PI*0.5*i+0.61)
 				ui.draw_line(c,c+d*r*1.04,CREAM,r*0.26,true)
 			ui.draw_circle(c,r*0.29,Color("c06dff"),true,-1,true)
+
+static func coin(ui,c: Vector2,r: float) -> void:
+	ui.draw_circle(c+Vector2(0,1.3),r,Color("bc6224"),true,-1,true)
+	ui.draw_circle(c,r,GOLD,true,-1,true)
+	ui.draw_circle(c,r*0.75,Color("ec8a1d"),true,-1,true)
+	_poly(ui,c,r,[0,-0.62,0.46,0,0,0.62,-0.46,0],"fff9bb")
+	ui.draw_arc(c,r*0.9,3.68,5.12,12,CREAM,1.5,true)
+
+static func nav(ui,c: Vector2,id: String) -> void:
+	match id:
+		"travel":
+			_poly(ui,c,1,[-15,-10,-4,-15,5,-10,15,-15,15,10,4,15,-5,10,-15,15],"fff1bf")
+			_poly(ui,c,1,[-5,-13,4,-8,4,13,-5,8],"dca568")
+			ui._line(c,[Vector2(-13,6),Vector2(-6,0),Vector2(1,4),Vector2(8,-2)],Color("4eab8d"),3)
+			ui.draw_circle(c+Vector2(7,-7),6,Color("f65f57"),true,-1,true)
+			_poly(ui,c,1,[2,-5,7,2,12,-5],"f65f57")
+			ui.draw_circle(c+Vector2(7,-7),2.5,CREAM,true,-1,true)
+		"bag":
+			ui.draw_arc(c+Vector2(0,-11),5,PI,TAU,14,CREAM,3,true)
+			ui._plate(c+Vector2(0,3),34,16,Color("bf6639"))
+			ui._board(Rect2(c-Vector2(13,12),Vector2(26,27)),Color("dd7b33"),Color("ffbc63"),8,2)
+			ui._plate(c-Vector2(0,6),26,11,Color("ffbe5b"))
+			ui._plate(c+Vector2(0,7),17,8,Color("a45134"))
+			ui._plate(c+Vector2(0,1),5,9,CREAM)
+		"pilot":
+			for d in [-1,1]:
+				_poly(ui,c,1,[d*5,-7,d*15,-15,d*15,4],"ff9542")
+				_poly(ui,c,1,[d*9,-6,d*13,-11,d*12,-3],"8b4338")
+			ui._plate(c,29,22,Color("ff9542"))
+			for d in [-1,1]:
+				ui.draw_circle(c+Vector2(d*7,6),8,CREAM,true,-1,true)
+				ui.draw_circle(c+Vector2(d*6,1),2.3,Color("382a38"),true,-1,true)
+			ui.draw_circle(c+Vector2(0,7),3,Color("382a38"),true,-1,true)
+			_poly(ui,c,1,[0,-9,2,-15,8,-17,6,-11],"98e567")
+		"view":
+			ui._line(c,[Vector2(-10,14),Vector2(6,-7)],Color("7d4433"),7)
+			ui._line(c,[Vector2(-10,13),Vector2(5,-8)],Color("ffc479"),4)
+			_poly(ui,c,1,[-7,-9,-2,-16,15,-3,10,4,5,0,6,-1,-4,-9],"c5e7ef")
+			_poly(ui,c,1,[-5,-12,13,0,10,4,-7,-9],"6294ac")

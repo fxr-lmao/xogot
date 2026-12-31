@@ -5,11 +5,12 @@
 [ext_resource type="PackedScene" path="res://player/pilot.tscn" id="5_pilot"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyPaint"]
-sky_top_color = Color(0.058, 0.32, 0.71, 1)
-sky_horizon_color = Color(0.81, 0.944, 1, 1)
-sky_curve = 0.36
-ground_bottom_color = Color(0.15, 0.52, 0.78, 1)
-ground_horizon_color = Color(0.81, 0.944, 1, 1)
+sky_top_color = Color(0.095, 0.50, 0.88, 1)
+sky_horizon_color = Color(0.71, 0.928, 1, 1)
+sky_curve = 0.09
+ground_curve = 0.25
+ground_bottom_color = Color(0.31, 0.54, 0.87, 1)
+ground_horizon_color = Color(0.71, 0.928, 1, 1)
 sun_angle_max = 6.0
 sun_curve = 0.15
 
@@ -21,12 +22,12 @@ background_mode = 2
 sky = SubResource("Sky")
 ambient_light_source = 2
 ambient_light_sky_contribution = 0.0
-ambient_light_color = Color(0.78, 0.874, 1, 1)
-ambient_light_energy = 0.43
+ambient_light_color = Color(0.85, 0.905, 1, 1)
+ambient_light_energy = 0.48
 reflected_light_source = 1
 fog_enabled = true
-fog_light_color = Color(0.72, 0.88, 1, 1)
-fog_density = 0.004
+fog_light_color = Color(0.64, 0.827, 1, 1)
+fog_density = 0.008
 fog_sky_affect = 0.0
 
 [node name="Driftgarden" type="Node3D"]
@@ -38,15 +39,17 @@ environment = SubResource("Day")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-49, -38, 0)
 light_color = Color(1, 0.94, 0.816, 1)
-light_energy = 0.69
+light_energy = 0.34
 shadow_enabled = true
-shadow_bias = 0.035
+shadow_bias = 0.12
 shadow_normal_bias = 1.2
-directional_shadow_max_distance = 54.0
+directional_shadow_max_distance = 34.0
+directional_shadow_blend_splits = true
 
 [node name="Pilot" parent="." instance=ExtResource("5_pilot")]
 position = Vector3(0, 0.04, 5)
 camera_distance = 5.55
+default_pitch = -0.435
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

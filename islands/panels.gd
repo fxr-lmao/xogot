@@ -5,14 +5,14 @@ const Gate = preload("res://islands/gate.gd")
 const Economy = preload("res://tycoon/economy.gd")
 const Pack = preload("res://islands/inventory.gd")
 const PAGES := ["Items","Craft","Tools","Orders"]
-const INK := Color("10263c")
-const PANEL := Color("193751")
-const TILE := Color("254762")
-const PALE := Color("b1ccdf")
+const INK := Color("16273b")
+const PANEL := Color("20394f")
+const TILE := Color("316959")
+const PALE := Color("bbd3d8")
 const FADED := Color("52728a")
 const WHITE := Color("fff9e9")
-const GREEN := Color("58edc3")
-const ORANGE := Color("ffca55")
+const GREEN := Color("84efc8")
+const ORANGE := Color("ffce60")
 var store := ""
 var page := "Items"
 var item := "seed"
@@ -110,17 +110,20 @@ func draw(guide: bool) -> void:
 	var box := frame()
 	var p := box.position
 	var buttons := regions(guide)
-	ui.draw_rect(Rect2(Vector2.ZERO,ui.size),Color("071526c9"))
-	ui._board(box,INK,Color("527990"),29)
+	ui.draw_rect(Rect2(Vector2.ZERO,ui.size),Color("0a1727ac"))
+	ui._board(box,INK,Color("e5dabe"),29,3)
 	var title := "Inventory"
 	if guide:
 		title = "Kite Island" if game.zone==game.MARKET else "Field guide"
 	elif store!="" and store==game.village.vendor():
 		title = game.village.SHOPS[store].title
-	_left(p+Vector2(35,45),title,29)
+	Icons.nav(ui,p+Vector2(52,44),"travel" if guide else "bag")
+	_left(p+Vector2(83,45),title,31)
 	if not guide:
 		_left(p+Vector2(355,46),Gate.NAMES[game.zone],18,GREEN)
-	ui._text(p+Vector2(698,45),Economy.money(game.account.cash),22,ORANGE)
+	ui._plate(p+Vector2(697,45),184,46,PANEL)
+	Icons.coin(ui,p+Vector2(631,44),13)
+	ui._text(p+Vector2(711,45),Economy.money(game.account.cash),22,ORANGE)
 	ui._close_button(buttons.close.get_center())
 	if guide:
 		if game.zone==game.MARKET:
@@ -152,7 +155,7 @@ func draw(guide: bool) -> void:
 func _guide(p: Vector2) -> void:
 	var steps := [
 		["plank","Build a bridge","Follow the path to the edge. Select grass or planks and tap the + squares to cross the nine-block gap."],
-		["turf","Shape your island","Tap terrain with Break to collect it. Drag to look around. The gold spawn square stays in place."],
+		["turf","Shape your island","Tap terrain with Break to collect it. Drag to look around. Your spawn square stays in place."],
 		["sapling","Grow a forest","Select Hand and hold Chop or Mine near a resource. Home rocks are finite. Plant saplings on grass to grow cedars."],
 		["amethyst","Visit Kite Island","Cross the gold arch and open Map to find the shops. Approach a counter to trade, or talk to a courier."]
 	]
@@ -170,7 +173,7 @@ func _items(p: Vector2,b: Dictionary) -> void:
 		var rect: Rect2 = b["item_"+id]
 		var n: int = pack.amount(id)
 		var active: bool = item==id
-		ui._board(rect,TILE if active else PANEL,GREEN if active else Color.TRANSPARENT,14)
+		ui._board(rect,TILE if active else PANEL,ORANGE if active else Color("aecfde24"),15,3 if active else 1)
 		var c := rect.get_center()
 		if not stock.is_empty():
 			Icons.item(ui,c-Vector2(181,0),36,id)
@@ -184,7 +187,9 @@ func _items(p: Vector2,b: Dictionary) -> void:
 				ui._text(c+Vector2(24,-22),str(n),13,ORANGE if n else PALE)
 	ui._board(Rect2(p+Vector2(544,161),Vector2(335,416)),PANEL,Color.TRANSPARENT,19,0)
 	var center := p+Vector2(712,216)
-	Icons.item(ui,center,36,item)
+	ui.draw_circle(center,43,INK,true,-1,true)
+	ui.draw_circle(center,42,Color("ffffff29"),false,2,true)
+	Icons.item(ui,center,32,item)
 	ui._text(center+Vector2(0,62),pack.title(item)+"   ×%d"%pack.amount(item),20)
 	_note(p+Vector2(564,316),Pack.NOTES.get(item,"Mine at Sunrise Quarry. Sell at the market or use in recipes."),295)
 	if b.has("use"):

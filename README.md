@@ -67,11 +67,13 @@ Use the left stick to move and drag the world to orbit the camera. Tap a square 
 
 Hold the action button through several tool swings. The gold ring shows progress. Releasing early or moving interrupts the action. Tool strikes throw chips, expose cracks and knock layers off deposits. Partially mined rocks retain their damage between visits. A boulder gives three stone. **Home rocks never respawn.** To replace a felled tree, plant a sapling on grass. You can buy more saplings at the market.
 
-Breaking a ground tile opens a hole you can fall through. The gold spawn square and the portal island stay intact. Clear the top of a block before taking its support. Leave bridges connected to the ground. If you fall, you return to your island checkpoint.
+Breaking a ground tile opens a hole you can fall through. The spawn square and the portal island stay intact. Clear the top of a block before taking its support. Leave bridges connected to the ground. If you fall, you return to your island checkpoint.
 
 The building area extends 24 squares from the centre in each direction. You can build seven levels up and have up to 480 placed pieces, 72 crops and 24 trees.
 
 On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 for the hotbar, I or B for inventory, V for Build or Trade and T for the guide or map. Escape closes a panel or exits building.
+
+Open **Outfit** or press **P** to turn the fox around, try five colors, and adjust camera distance or sensitivity. To check collisions, toggle **Hitbox** there or press **H**.
 
 ## Inventory and crafting
 
@@ -87,15 +89,17 @@ On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 f
 
 ## Saves
 
-This release starts a fresh island once. It uses `user://driftgarden-v2.json` and leaves the earlier Driftgarden and Skypark saves untouched. Later launches resume the new save with your balance, pick, inventory, island builds, orders, plants and mining damage. Plant growth and quarry respawns advance during play only.
+The visual update keeps your existing harvest-season save. It uses `user://driftgarden-v2.json` and leaves the earlier Driftgarden and Skypark saves untouched. Later launches resume the new save with your balance, pick, inventory, island builds, orders, plants and mining damage. Plant growth and quarry respawns advance during play only.
 
 ## Editing
 
 - `Driftgarden.tscn` is the standalone game scene. `islands/adventure.gd` handles travel between the garden and Kite Island.
-- `islands/garden.gd`, `layout.gd` and `grid.gd` handle terrain edits, crops, placement checks and edge markers.
+- `islands/garden.gd`, `layout.gd` and `grid.gd` handle terrain edits, crops, placement checks and edge markers. `islands/meadow.gd` builds a single visible floor per square and adds the exposed sides when you dig.
 - `islands/market.gd` controls the shops, roaming couriers and landmarks on Kite Island.
 - `islands/gathering.gd` runs tool swings, sapling growth and quarry replenishment. `art.gd` builds the islands and `gate.gd` builds the arches.
 - `islands/inventory.gd` defines stacks, recipes, prices and orders. `hud.gd`, `panels.gd` and `icons.gd` draw controls and menus.
+
+The HUD uses [Fredoka](interface/fredoka/OFL.txt), distributed under the SIL Open Font License.
 
 Skypark, Crystal Hollow, freight and guardian fights are inactive. Their original files and regression tests remain in the repository.
 
@@ -114,7 +118,7 @@ godot --headless --fixed-fps 60 --script tests/guardians.gd
 godot --headless --fixed-fps 60 --script tests/garden.gd
 ```
 
-The garden suite checks the third-person camera, touch controls, terrain collision, bridge traversal, both portal exits, timed gathering, mining stages, drop probabilities, farming, crafting, vendor proximity, couriers, repeat cherry harvests and saves. The other suites exercise the preserved classic scene. The tests use headless Godot on Linux. They do not verify iPad hardware or Metal rendering.
+The garden suite checks the third-person camera, touch controls, visual floor coverage, terrain collision, bridge traversal, both portal exits, timed gathering, mining stages, drop probabilities, farming, crafting, vendor proximity, couriers, repeat cherry harvests and saves. The other suites exercise the preserved classic scene. The tests use headless Godot on Linux. They do not verify iPad hardware or Metal rendering.
 
 <details>
 <summary>Archived reference for the separate Skypark.tscn scene</summary>

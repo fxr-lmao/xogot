@@ -10,7 +10,7 @@ void fragment() {
 	float foam = smoothstep(0.92, 1.0, band) * smoothstep(0.15, 0.93, r);
 	float pulse = 0.12 * sin(20.0 * r + TIME * 2.3);
 	float rim = smoothstep(0.78, 1.0, r);
-	vec3 dark = vec3(0.031, 0.045, 0.155);
-	vec3 sky = mix(dark, tint, 0.21 + 0.3*r + pulse + band*0.11 + foam*0.22);
-	ALBEDO = mix(sky,vec3(1.0),0.76 * rim + 0.71 * pow(1.0 - r, 8.0));
+	vec3 dark = vec3(0.17, 0.042, 0.31);
+	vec3 sky = mix(dark, tint, 0.25 + 0.38*r + pulse + band*0.19 + foam*0.38);
+	ALBEDO = mix(sky,vec3(1.0, 0.99, 0.81),0.9 * rim + 0.91 * pow(1.0 - r, 5.0) + foam * 0.22);
 }

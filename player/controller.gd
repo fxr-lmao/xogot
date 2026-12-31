@@ -9,6 +9,7 @@ signal took_off
 @export_range(4, 15, 0.1) var run_speed := 7.2
 @export_range(0.5, 4, 0.1) var crouch_speed := 1.9
 @export_range(3, 12, 0.1) var jump_speed := 8.0
+@export var default_pitch := -0.47
 @export_range(2, 9, 0.1) var camera_distance := 4.65
 @onready var hitbox: CollisionShape3D = $Hitbox
 @onready var capsule: CapsuleShape3D = hitbox.shape
@@ -55,7 +56,7 @@ func reset_at(at: Vector3,heading: float) -> void:
 	velocity = Vector3.ZERO
 	rig.rotation.y = heading-0.78 if rig.equipped>=0 else heading
 	yaw = heading
-	pitch = -0.413 if rig.equipped>=0 else -0.47
+	pitch = -0.413 if rig.equipped>=0 else default_pitch
 	speed = 0.0
 	camera_duck = 0.0
 	capsule.height = HEIGHT.Idle
