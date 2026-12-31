@@ -225,3 +225,16 @@ The game stores progress in `user://freight-v1.json`. It saves purchases and sal
 Existing Skypark Tycoon saves keep their progress. Saves from before mining start with a steel pickaxe and an empty bag. Earlier builds did not store damaged rocks or remaining timers, so those deposits start at full health on your first visit after updating. Opening an older build that uses the same save can overwrite newer fields.
 
 </details>
+
+## Web player
+
+Install Godot 4.7.2 and its matching Web export templates. From the project directory, run the following commands to serve a single-threaded WebGL 2 build.
+
+```sh
+mkdir -p ../web
+godot --headless --editor --import
+godot --headless --export-release Web ../web/index.html
+python3 -m http.server 3000 --directory ../web --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:3000/ in a browser. For hosting, serve the whole web folder together over HTTPS with the application/wasm MIME type for .wasm. Browser storage is separate from the native save.
