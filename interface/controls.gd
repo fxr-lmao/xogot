@@ -13,6 +13,8 @@ var player
 const Economy = preload("res://tycoon/economy.gd")
 const Kit = preload("res://mining/inventory.gd")
 var bag_open := false
+var boss_open := false
+var boss_request := -1
 var locker := preload("res://interface/locker.gd").new()
 var strike_id := FREE
 var strike_tap := false
@@ -62,11 +64,12 @@ func _layout() -> void:
 	queue_redraw()
 
 func modal() -> bool:
-	return bag_open or locker.active
+	return bag_open or locker.active or boss_open or (factory and factory.arena.active and factory.arena.paused)
 
 func clear_input(keep_modes := false) -> void:
 	locker.finger = FREE
 	travel_requested = false
+	boss_request = -1
 	strike_id = FREE
 	strike_tap = false
 	stick_id = FREE
@@ -85,6 +88,10 @@ func _notification(what: int) -> void:
 		clear_input()
 		if factory and factory.mine.pilot:
 			factory.mine.cancel()
+			factory.arena.paused = true
+			factory.arena.cancel_swing()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED] and factory:
+		factory.arena.paused = false
 
 func movement() -> Vector2:
 	if modal():
@@ -121,6 +128,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		_drag(-1,event.position,event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if boss_open:
+			match event.keycode:
+				KEY_V,KEY_ESCAPE: _activate("view")
+				KEY_1: boss_request = 0
+				KEY_2: boss_request = 1
+			return
 		if locker.active:
 			if event.keycode in [KEY_P,KEY_ESCAPE]:
 				_activate("pilot")
@@ -143,6 +156,15 @@ func _input(event: InputEvent) -> void:
 
 func _press(id: int, point: Vector2) -> void:
 	if not factory:
+		return
+	if boss_open:
+		var cards := _boss_cards()
+		if cards.close.has_point(point) or not cards.panel.has_point(point):
+			_activate("view")
+		else:
+			for i in range(2):
+				if cards[i].has_point(point) and i<=factory.account.bosses:
+					boss_request = i
 		return
 	if locker.active:
 		locker.press(id,point)
@@ -169,12 +191,17 @@ func _press(id: int, point: Vector2) -> void:
 		if absf(point.x-centers.bag.x)<=86:
 			_activate("bag")
 			return
+	if not factory.arena.active and not overview and not show_hitbox and Rect2(25,133,244,48).has_point(point):
+		var truck = factory.account.truck
+		if truck.size()>0 or truck.state!=truck.LOADING:
+			_activate("bag")
+			return
 	if not factory.mine.active and _purchase_rect().has_point(point):
 		var pad = factory.standing_pad()
 		if pad and pad.affordable and toast_time<=0:
 			factory.confirm_purchase()
 			return
-	if factory.mine.active and factory.account.bag.full() and toast_time<=0 and _full_rect().has_point(point):
+	if factory.mine.active and not factory.arena.active and factory.account.bag.full() and toast_time<=0 and _full_rect().has_point(point):
 		_activate("bag")
 		return
 	if factory.mine.active and point.distance_to(centers.strike)<=66:
@@ -183,8 +210,6 @@ func _press(id: int, point: Vector2) -> void:
 			_activate("strike")
 		return
 	for action in ["jump","run","duck","hit","sound","view","reset"]:
-		if action=="view" and factory.mine.active:
-			continue
 		if overview and action in ["jump","run","duck"]:
 			continue
 		var offset: Vector2 = point-centers[action]
@@ -201,7 +226,7 @@ func _press(id: int, point: Vector2) -> void:
 		stick_id = id
 		centers.stick = point
 		stick = Vector2.ZERO
-	elif view_id==FREE:
+	elif view_id==FREE and not factory.arena.active:
 		view_id = id
 
 func _drag(id: int, point: Vector2, delta: Vector2) -> void:
@@ -243,7 +268,13 @@ func _activate(action: String) -> void:
 		"hit": show_hitbox = not show_hitbox
 		"reset": respawn = true
 		"view":
-			if not factory.mine.active:
+			if factory.arena.active:
+				respawn = true
+			elif factory.mine.active:
+				clear_input(true)
+				factory.mine.cancel()
+				boss_open = not boss_open
+			else:
 				overview = not overview
 		"strike":
 			if factory.mine.active:
@@ -255,6 +286,7 @@ func _activate(action: String) -> void:
 			overview = false
 			clear_input(true)
 			factory.mine.cancel()
+			factory.arena.cancel_swing()
 			if action=="bag":
 				bag_open = not bag_open
 			else:
@@ -264,7 +296,7 @@ func _activate(action: String) -> void:
 		"sound": sound_on = not sound_on
 
 func delivery_popup(point: Vector3, amount: int) -> void:
-	# High-speed crates can arrive a fraction of a second apart. Share
+	# High-speed crystals can arrive a fraction of a second apart. Share
 	# one receipt for a short batch instead of stacking identical labels.
 	if modal():
 		return
@@ -382,7 +414,9 @@ func _tags() -> void:
 		for other in occupied:
 			if box.grow(5).intersects(other):
 				box.position.y = other.position.y-height-8
-		if box.position.y<96 or (box.position.x<288 and box.position.y<126):
+		var truck = factory.account.truck
+		var bottom := 185 if not overview and (truck.size()>0 or truck.state!=truck.LOADING) else 126
+		if box.position.y<96 or (box.position.x<288 and box.position.y<bottom):
 			continue
 		center = box.get_center()
 		occupied.append(box)
@@ -463,11 +497,18 @@ func _draw() -> void:
 	if bag_open:
 		_draw_bag()
 		return
-	if factory.mine.active:
+	if boss_open:
+		_draw_bosses()
+		return
+	if factory.arena.active:
+		_combat_hud()
+	elif factory.mine.active:
 		_mining_hud()
 	if not overview:
 		_stick()
 		_actions()
+	if not factory.arena.active and not overview and not show_hitbox:
+		_freight_status()
 	if show_hitbox:
 		var status := "%s    %.2f m    %.1f m/s"%[player.state.to_upper(),player.capsule.height,player.speed]
 		_plate(Vector2(167,158),284,44,DARK)
@@ -480,7 +521,7 @@ func _draw() -> void:
 	elif not factory.account.bought.has("starter"):
 		prompt = "Step on the green pad to start"
 	elif factory.account.sold==0:
-		prompt = "Crates earn cash at dispatch"
+		prompt = "Crystals earn cash at dispatch"
 	elif factory.account.bought.size()==1 and factory.account.cash>=40:
 		prompt = "Dropper II is ready"
 	var pad = factory.standing_pad()
@@ -501,6 +542,20 @@ func _draw() -> void:
 		var y := 148.0 if factory.mine.active else size.y-56
 		_plate(Vector2(size.x*0.5,y),w,44,DARK)
 		_text(Vector2(size.x*0.5,y),prompt,18)
+
+func _freight_status() -> void:
+	var truck = factory.account.truck
+	if truck.size()==0 and truck.state==truck.LOADING:
+		return
+	var label := "Loaded   %d / %d"%[truck.size(),truck.CAPACITY[truck.tier]]
+	match truck.state:
+		truck.OUTBOUND: label = "To airfield   %ds"%ceili(truck.remaining)
+		truck.UNLOADING: label = "Unpaid ore   %d"%truck.size()
+		truck.RETURNING: label = "Returning   %ds"%ceili(truck.remaining)
+	var p := Vector2(147,157)
+	_plate(p,244,47,DARK)
+	_truck_icon(p-Vector2(87,0),GOLD)
+	_text(p+Vector2(20,0),label,17,ICE)
 
 func _stick() -> void:
 	var joystick: Vector2 = centers.stick
@@ -528,7 +583,11 @@ func _toolbar() -> void:
 	draw_arc(a+Vector2(0,5),6.5,0,PI,18,col,2.3,true)
 	for side in [-1,1]:
 		draw_line(a+Vector2(6.5*side,-5),a+Vector2(6.5*side,5),col,2.3,true)
-	if not factory.mine.active:
+	if factory.mine.active:
+		c = centers.view
+		_plate(c,125,53,Color("ff846a") if factory.arena.active else GOLD)
+		_text(c,"Retreat" if factory.arena.active else "Bosses",18,DARK)
+	else:
 		c = centers.view
 		col = DARK if overview else ICE
 		_plate(c,125,53,MINT if overview else DARK)
@@ -617,13 +676,7 @@ func _mining_hud() -> void:
 	var focus = site.nearest
 	var c: Vector2 = centers.strike
 	var ready: bool = focus!=null and not bag.full()
-	var tint := Color(Kit.METAL[bag.tool])
-	_button(c,60,Color("173951ed") if ready else DARK)
-	draw_arc(c,57,0,TAU,64,MINT if ready else EDGE,3,true)
-	if site.phase>=0:
-		draw_arc(c,62,-PI/2,TAU*site.phase-PI/2,54,GOLD,5,true)
-	_pick(c-Vector2(0,10),25,tint)
-	_text(c+Vector2(0,26),"MINE",17,MINT if ready else ICE)
+	_strike_button(ready,site.phase,"MINE")
 	var center := Vector2(size.x*0.5,size.y-66)
 	if focus:
 		var ore: Array = Kit.ORES[focus.kind]
@@ -655,67 +708,184 @@ func _mining_hud() -> void:
 		_text(c-Vector2(40,96),"Hold to swing",18,MINT)
 
 func _bag_rect() -> Rect2:
-	return Rect2(size*0.5-Vector2(323,319),Vector2(646,638))
+	return Rect2(size*0.5-Vector2(360,337),Vector2(720,674))
 
 func _bag_regions() -> Dictionary:
 	var p := _bag_rect().position
-	return {"close":Rect2(p+Vector2(566,14),Vector2(66,64)),
-		"sell":Rect2(p+Vector2(30,355),Vector2(586,62)),
-		"pick":Rect2(p+Vector2(30,440),Vector2(286,139)),
-		"capacity":Rect2(p+Vector2(330,440),Vector2(286,139))}
+	return {"close":Rect2(p+Vector2(640,11),Vector2(66,64)),
+		"sell":Rect2(p+Vector2(30,271),Vector2(323,58)),
+		"load":Rect2(p+Vector2(367,271),Vector2(323,58)),
+		"send":Rect2(p+Vector2(492,360),Vector2(181,69)),
+		"pick":Rect2(p+Vector2(30,468),Vector2(212,138)),
+		"capacity":Rect2(p+Vector2(254,468),Vector2(212,138)),
+		"truck":Rect2(p+Vector2(478,468),Vector2(212,138))}
+
+func _close_button(close: Vector2) -> void:
+	_button(close,23,FAINT)
+	for d in [-1,1]:
+		draw_line(close-Vector2(8*d,8),close+Vector2(8*d,8),ICE,3,true)
+
+func _truck_icon(c: Vector2, paint: Color) -> void:
+	draw_rect(Rect2(c+Vector2(-19,-9),Vector2(23,15)),paint)
+	draw_rect(Rect2(c+Vector2(6,-5),Vector2(12,11)),paint)
+	draw_rect(Rect2(c+Vector2(8,-3),Vector2(7,5)),DARK)
+	for x in [-11,10]:
+		draw_circle(c+Vector2(x,7),5,DARK,true,-1,true)
+		draw_circle(c+Vector2(x,7),3,ICE,true,-1,true)
 
 func _draw_bag() -> void:
 	var account = factory.account
 	var bag = account.bag
+	var truck = account.truck
 	var rect := _bag_rect()
 	var p := rect.position
 	var buttons := _bag_regions()
 	draw_rect(Rect2(Vector2.ZERO,size),Color("04091bd9"))
 	_board(rect,Color("10243b"),Color("577292"),29)
-	draw_string(face,p+Vector2(32,57),"Ore bag",HORIZONTAL_ALIGNMENT_LEFT,-1,31)
-	_text(p+Vector2(215,46),"%d / %d"%[bag.size(),Kit.CAPACITY[bag.backpack]],21,MINT)
-	_text(p+Vector2(454,46),Economy.money(account.cash),22,GOLD)
-	var close: Vector2 = buttons.close.get_center()
-	_button(close,23,FAINT)
-	for d in [-1,1]:
-		draw_line(close-Vector2(8*d,8),close+Vector2(8*d,8),ICE,3,true)
+	draw_string(face,p+Vector2(32,54),"Ore bag",HORIZONTAL_ALIGNMENT_LEFT,-1,31)
+	_text(p+Vector2(215,43),"%d / %d"%[bag.size(),Kit.CAPACITY[bag.backpack]],21,MINT)
+	_text(p+Vector2(517,43),Economy.money(account.cash),22,GOLD)
+	_close_button(buttons.close.get_center())
 	for i in range(4):
-		var row := p+Vector2(30,91+i*64)
+		var row := p+Vector2(30,75+i*47)
 		var ore: Array = Kit.ORES[i]
-		_board(Rect2(row,Vector2(586,56)),Color("1c3651"),Color.TRANSPARENT,13,0)
-		_gem(row+Vector2(30,28),18,i)
-		draw_string(face,row+Vector2(61,35),ore[0],HORIZONTAL_ALIGNMENT_LEFT,-1,20)
-		_text(row+Vector2(248,28),"× %d"%bag.stock[i],20,Color(ore[6]))
+		_board(Rect2(row,Vector2(660,42)),Color("1c3651"),Color.TRANSPARENT,11,0)
+		_gem(row+Vector2(28,21),15,i)
+		draw_string(face,row+Vector2(56,28),ore[0],HORIZONTAL_ALIGNMENT_LEFT,-1,19)
+		_text(row+Vector2(253,21),"× %d"%bag.stock[i],19,Color(ore[6]))
 		var unit: int = bag.price(i,account.rate())
-		_text(row+Vector2(370,28),Economy.money(unit)+" each",16,Color("bad0e4"))
-		_text(row+Vector2(514,28),Economy.money(unit*bag.stock[i]),19,GOLD)
+		_text(row+Vector2(402,21),Economy.money(unit)+" each",17,Color("bad0e4"))
+		_text(row+Vector2(570,21),Economy.money(unit*bag.stock[i]),19,GOLD)
 	var total: int = bag.value(account.rate())
-	_board(buttons.sell,MINT if total else Color("284862"),Color.TRANSPARENT,16,0)
-	_text(buttons.sell.get_center(),"Sell all     +"+Economy.money(total) if total else "Bag empty",23,DARK if total else ICE)
-	for action in ["pick","capacity"]:
-		var pick: bool = action=="pick"
-		var level: int = bag.tool if pick else bag.backpack
-		var panel: Rect2 = buttons[action]
-		var at := panel.get_center()
-		var title: String = Kit.TOOLS[level]+" pickaxe" if pick else "%d slots"%Kit.CAPACITY[level]
-		var name_next := ""
-		var status := "Max level"
-		var accent := MINT
-		if level<2:
-			var price: int = Kit.PICK_COST[level+1] if pick else Kit.BAG_COST[level+1]
-			var needed: int = Kit.REQUIRED[level+1]-bag.mined if pick else 0
-			name_next = Kit.TOOLS[level+1]+" pickaxe" if pick else "%d slots"%Kit.CAPACITY[level+1]
-			status = "Upgrade   "+Economy.money(price)
-			if needed>0:
-				status = "Mine %d more   •   "%needed+Economy.money(price)
-			if account.cash<price or needed>0:
-				accent = GOLD
-		_board(panel,Color("1a344e"),accent,16)
-		if pick:
-			_pick(at+Vector2(-105,-34),17,Color(Kit.METAL[level]))
-		else:
-			_gem(at+Vector2(-105,-34),16,0)
-		_text(at+Vector2(10,-34),title,20)
-		_text(at+Vector2(0,2),"Next   "+name_next if level<2 else "Fully upgraded",17,Color("c0d0e1"))
-		_text(at+Vector2(0,38),status,19,accent)
-	_text(p+Vector2(323,606),toast if toast_time>0 else "%d mined    •    Tap a card to upgrade"%bag.mined,17,MINT)
+	var amount := mini(bag.size(),truck.space())
+	var off := Color("284862")
+	_board(buttons.sell,MINT if total else off,Color.TRANSPARENT,16,0)
+	_text(buttons.sell.get_center(),"Sell all   +"+Economy.money(total) if total else "Bag empty",20,DARK if total else ICE)
+	_board(buttons.load,GOLD if amount else off,Color.TRANSPARENT,16,0)
+	_text(buttons.load.get_center(),"Load truck   +%d"%amount if amount else "Load truck",20,DARK if amount else ICE)
+	_board(Rect2(p+Vector2(30,343),Vector2(660,104)),Color("193950"),Color("3d6383"),16)
+	_truck_icon(p+Vector2(72,376),GOLD)
+	var label := "%s   %d / %d"%[truck.MODELS[truck.tier],truck.size(),truck.CAPACITY[truck.tier]]
+	draw_string(face,p+Vector2(104,383),label,HORIZONTAL_ALIGNMENT_LEFT,-1,20,ICE)
+	for i in range(4):
+		_gem(p+Vector2(294+49*i,376),10,i)
+		_text(p+Vector2(316+49*i,376),str(truck.stock[i]),15,ICE)
+	var status := "Dispatch adds %d× the ore sale price"%account.freight_multiplier()
+	var send := "Send truck"
+	var ready: bool = truck.size()>0 and truck.state==truck.LOADING and account.rate()>0
+	match truck.state:
+		truck.OUTBOUND: send = "Arrives in %ds"%ceili(truck.remaining)
+		truck.UNLOADING: send = "Processing"
+		truck.RETURNING: send = "Back in %ds"%ceili(truck.remaining)
+		_:
+			if account.rate()==0:
+				status = "Install a dropper to send this truck"
+			elif truck.size()>0:
+				var bonus := 0
+				for i in range(truck.stock.size()):
+					bonus += truck.stock[i]*bag.price(i,account.rate())*account.freight_multiplier()
+				status = "Truck bonus   ×%d    +%s"%[account.freight_multiplier(),Economy.money(bonus)]
+	draw_string(face,p+Vector2(55,423),status,HORIZONTAL_ALIGNMENT_LEFT,-1,17,MINT)
+	_board(buttons.send,MINT if ready else off,Color.TRANSPARENT,15,0)
+	_text(buttons.send.get_center(),send,18,DARK if ready else ICE)
+	_upgrade_card(buttons.pick,bag.tool,Kit.PICK_COST,["Steel pick","Gold pick","Prism pick"],true)
+	var bags := []
+	for capacity in Kit.CAPACITY:
+		bags.append("%d-slot bag"%capacity)
+	_upgrade_card(buttons.capacity,bag.backpack,Kit.BAG_COST,bags)
+	var trucks := []
+	for i in range(truck.MODELS.size()):
+		trucks.append("%s · %d"%[truck.MODELS[i],truck.CAPACITY[i]])
+	_upgrade_card(buttons.truck,truck.tier,truck.COST,trucks)
+	_text(p+Vector2(360,637),toast if toast_time>0 else "%d mined    •    Tap a card to upgrade"%bag.mined,17,MINT)
+
+func _upgrade_card(panel: Rect2, level: int, prices: Array, names: Array, pick := false) -> void:
+	var at := panel.get_center()
+	var status := "Max level"
+	var tip := "Fully upgraded"
+	var accent := MINT
+	if level+1<names.size():
+		var price: int = prices[level+1]
+		var needed: int = Kit.REQUIRED[level+1]-factory.account.bag.mined if pick else 0
+		tip = "Next   "+names[level+1]
+		status = "Upgrade  "+Economy.money(price)
+		if needed>0:
+			status = "Mine %d more · "%needed+Economy.money(price)
+		if factory.account.cash<price or needed>0:
+			accent = GOLD
+	_board(panel,Color("1a344e"),accent,16)
+	_text(at-Vector2(0,36),names[level],20)
+	_text(at,tip,17,Color("c0d0e1"))
+	_text(at+Vector2(0,36),status,16,accent)
+
+func _strike_button(ready: bool, phase: float, label: String) -> void:
+	var bag = factory.account.bag
+	var c: Vector2 = centers.strike
+	var tint := Color(Kit.METAL[bag.tool])
+	_button(c,60,Color("173951ed") if ready else DARK)
+	draw_arc(c,57,0,TAU,64,MINT if ready else EDGE,3,true)
+	if phase>=0:
+		draw_arc(c,62,-PI/2,TAU*phase-PI/2,54,GOLD,5,true)
+	_pick(c-Vector2(0,10),25,tint)
+	_text(c+Vector2(0,26),label,17,MINT if ready else ICE)
+
+func _boss_cards() -> Dictionary:
+	var p := size*0.5-Vector2(332,240)
+	return {"panel":Rect2(p,Vector2(664,480)),
+		"close":Rect2(p+Vector2(585,11),Vector2(66,64)),
+		0:Rect2(p+Vector2(28,102),Vector2(608,137)),
+		1:Rect2(p+Vector2(28,254),Vector2(608,137))}
+
+func _draw_bosses() -> void:
+	var fight = factory.arena
+	var cards := _boss_cards()
+	var p: Vector2 = cards.panel.position
+	draw_rect(Rect2(Vector2.ZERO,size),Color("04091bd9"))
+	_board(cards.panel,Color("10243b"),Color("577292"),29)
+	_close_button(cards.close.get_center())
+	draw_string(face,p+Vector2(31,55),"Crystal guardians",HORIZONTAL_ALIGNMENT_LEFT,-1,31)
+	draw_string(face,p+Vector2(33,84),"Choose a challenge. You keep your ore even if you lose.",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MINT)
+	for i in range(2):
+		var rect: Rect2 = cards[i]
+		var done: bool = factory.account.bosses>i
+		var locked: bool = factory.account.bosses<i
+		var kind := 1 if i==0 else 3
+		var accent := Color("889eb2") if locked else Color(Kit.ORES[kind][5])
+		_board(rect,Color("193450"),accent,18)
+		_gem(rect.position+Vector2(44,45),22,kind)
+		var at := rect.position+Vector2(84,43)
+		draw_string(face,at,fight.TITLES[i],HORIZONTAL_ALIGNMENT_LEFT,-1,24,ICE)
+		var help := "Jump over ground slams" if i==0 else "Sidestep charges and jump over slams"
+		draw_string(face,at+Vector2(0,30),help,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("c2d5ea"))
+		var bonus := "3× truck bonus" if i==0 else "$50 rubies from the heavy dropper"
+		var reward := "+$%d   •   "%fight.REWARD[i]+("Bonus earned" if done else bonus)
+		if locked:
+			reward = "Defeat the Amethyst Warden first"
+		draw_string(face,at+Vector2(0,65),reward,HORIZONTAL_ALIGNMENT_LEFT,-1,17,GOLD if not locked else accent)
+		var play := rect.get_center()+Vector2(223,0)
+		_plate(play,120,51,accent if locked else MINT)
+		_text(play,"Locked" if locked else ("Rematch" if done else "Fight"),17,DARK)
+	_text(p+Vector2(332,433),"Hold HIT near a guardian. Stronger picks do more damage.",17,ICE)
+
+func _combat_hud() -> void:
+	var fight = factory.arena
+	if fight.hurt>0:
+		draw_rect(Rect2(Vector2.ZERO,size),Color(1.0,0.16,0.16,fight.hurt*0.16))
+	var ready: bool = fight.gap()<=fight.REACH
+	_strike_button(ready,fight.strike,"HIT")
+	var p := Vector2(size.x*0.5,126)
+	_board(Rect2(p-Vector2(247,34),Vector2(494,62)),DARK,Color("ffffff55"),17,1)
+	var health := "%s    %d / %d"%[fight.TITLES[fight.index],fight.health,fight.HP[fight.index]]
+	_text(p-Vector2(0,12),health,19)
+	_plate(p+Vector2(0,12),444,14,Color("492f47"))
+	var fraction: float = float(fight.health)/fight.HP[fight.index]
+	draw_rect(Rect2(p+Vector2(-221,6),Vector2(442*fraction,12)),Color("ff687e"))
+	var foot := Vector2(size.x*0.5,size.y-67)
+	_board(Rect2(foot-Vector2(195,42),Vector2(390,84)),DARK,MINT,19,1)
+	var hint := "Hold HIT to swing" if ready else "Move closer to hit"
+	if fight.state==fight.WINDUP or fight.state==fight.DASH:
+		hint = "Dodge the charge!" if fight.rush else "Jump as the rings meet!"
+	_text(foot-Vector2(0,16),hint,19,GOLD if fight.state==fight.WINDUP else ICE)
+	_text(foot+Vector2(-122,14),"HP   %d"%fight.life,17,MINT)
+	draw_rect(Rect2(foot+Vector2(-65,8),Vector2(229,13)),Color("2f5b65"))
+	draw_rect(Rect2(foot+Vector2(-65,8),Vector2(229.0*fight.life/fight.LIFE,13)),MINT)

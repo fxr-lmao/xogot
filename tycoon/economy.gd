@@ -4,17 +4,17 @@ extends RefCounted
 # random rewards. A dropped parcel stores its actual value at every stage.
 const LANES := [
 	[
-		["starter", "Dropper I", 0, "Blue cargo  +$10"],
-		["heavy", "Heavy dropper", 320, "Orange cargo  +$30"],
+		["starter", "Dropper I", 0, "Aquamarine  +$10"],
+		["heavy", "Heavy dropper", 320, "Sunstone  +$30"],
 		["twin", "Twin cargo", 5400, "New cargo value ×2"],
 	],
 	[
-		["parcel", "Dropper II", 40, "Mint cargo  +$15"],
+		["parcel", "Dropper II", 40, "Amethyst  +$15"],
 		["priority", "Priority freight", 1600, "Loading belt + payout ×2"],
 		["fleet", "Air freight", 48000, "Dispatch payout ×2"],
 	],
 	[
-		["scanner", "Upgrader ×2", 120, "Every scanned crate doubles in value"],
+		["scanner", "Upgrader ×2", 120, "Every scanned crystal doubles in value"],
 		["press", "Gold press ×2", 1100, "Gold plating doubles value again"],
 		["plasma", "Plasma gate ×3", 12500, "Plasma triples cargo value"],
 	],
@@ -33,7 +33,10 @@ const SAVE := "user://freight-v1.json"
 const STAR_BONUS := 5
 const COUNT := 12
 const Inventory = preload("res://mining/inventory.gd")
+const Freight = preload("res://tycoon/freight.gd")
 var bag := Inventory.new()
+var truck := Freight.new()
+var bosses := 0
 var levels := [0,0,0,0]
 var bought := {}
 var cash := 0
@@ -53,7 +56,11 @@ static func _option(value, upper: int, fallback: int) -> int:
 func offer(lane: int) -> Array:
 	if levels[lane] >= LANES[lane].size():
 		return []
-	return LANES[lane][levels[lane]]
+	var item: Array = LANES[lane][levels[lane]]
+	if item[0]=="heavy" and bosses==2:
+		item = item.duplicate()
+		item[3] = "Ruby  +$50"
+	return item
 
 func buy(lane: int) -> bool:
 	var next := offer(lane)
@@ -64,8 +71,15 @@ func buy(lane: int) -> bool:
 	levels[lane] += 1
 	return true
 
+func mineral(source: int) -> int:
+	return 3 if source==2 and bosses==2 else source
+
+func freight_multiplier() -> int:
+	return 3 if bosses>=1 else 2
+
 func crate_value(source: int) -> int:
-	return VALUES[source] * (2 if bought.has("twin") else 1)
+	var base: int = 50 if mineral(source)==3 else VALUES[source]
+	return base * (2 if bought.has("twin") else 1)
 
 func payout(value: int) -> int:
 	return value * (2 if bought.has("priority") else 1) * (2 if bought.has("fleet") else 1)
@@ -97,6 +111,7 @@ func store(path: String = SAVE) -> bool:
 		return false
 	file.store_string(JSON.stringify({"version":1,"levels":levels,"cash":cash,
 		"stars":stars,"audio":audio_on,"sold":sold,"mining":bag.pack(),
+		"truck":truck.pack(),"bosses":bosses,
 		"style":style,"sensitivity":sensitivity,"zoom":zoom,"veins":veins}))
 	file.flush()
 	var success := file.get_error() == OK
@@ -137,6 +152,9 @@ func restore(path: String = SAVE) -> bool:
 	audio_on = data.audio
 	bag = Inventory.new()
 	bag.restore(data.get("mining"))
+	truck = Freight.new()
+	truck.restore(data.get("truck"))
+	bosses = _option(data.get("bosses"),2,0)
 	style = _option(data.get("style"),preload("res://player/suit.gd").PALETTES.size()-1,0)
 	sensitivity = _option(data.get("sensitivity"),2,1)
 	zoom = _option(data.get("zoom"),2,1)

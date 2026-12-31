@@ -34,7 +34,7 @@ func _ready() -> void:
 	beacon = M.dispatch(self)
 	if not Engine.is_editor_hint():
 		for i in range(16):
-			var package := M.crate(self)
+			var package := M.shipment(self)
 			package.hide()
 			pool.append(package)
 
@@ -51,6 +51,7 @@ func install(key: String, animate := true) -> void:
 	var i := E.DROPS.find(key)
 	if i >= 0:
 		pistons[i] = M.dropper(self,i)
+		label_dropper(i)
 		machine = pistons[i].get_parent()
 		if book.bought.has("twin"):
 			_badge(i)
@@ -94,6 +95,14 @@ func install(key: String, animate := true) -> void:
 		var tween := machine.create_tween()
 		tween.tween_property(machine,"position:y",end,0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+func label_dropper(source: int) -> void:
+	var tag: Label3D = pistons[source].get_parent().get_node("OreLabel")
+	var kind: int = book.mineral(source)
+	tag.text = ["AQUA","AMETH","SUN","RUBY"][kind]
+	tag.modulate = Color(book.bag.ORES[kind][6])
+	tag.outline_modulate = tag.modulate
+	tag.pixel_size = 0.26/54
+
 func _badge(j: int) -> void:
 	# Mining can fund Twin Cargo before a second dropper exists.
 	var label := "TwinBadge"+str(j)
@@ -104,6 +113,7 @@ func _badge(j: int) -> void:
 	M.signboard(mount,Vector3(0,0,0.47),"×2",0.33,M.GOLD)
 
 func advance(dt: float) -> void:
+	book.truck.advance(dt)
 	var speed: float = 2.6*book.production()
 	if not is_equal_approx(carrier.constant_linear_velocity.x,speed):
 		carrier.constant_linear_velocity = Vector3.RIGHT*speed
@@ -135,12 +145,17 @@ func advance(dt: float) -> void:
 			var gate: float = M.GATE_X[index]
 			if prev < gate and body.position.x >= gate:
 				parcel.value *= E.MULT[index]
-				body.get_child(0).material_override = S.material(M.GATE[index])
+				body.get_node("Rim").material_override = S.material(M.GATE[index])
 				body.scale = Vector3.ONE*1.12
 				processed.emit(parcel.value,body.global_position+Vector3.UP*0.5,Color(M.GLASS[index]))
 		body.scale = body.scale.lerp(Vector3.ONE,1-exp(-12.0*dt))
 		if body.position.x >= M.END-0.48:
 			var value: int = book.payout(parcel.value)
+			if parcel.express:
+				# The bag price already scales with installed machinery. Add
+				# this premium once, outside the normal gate multipliers.
+				value += book.bag.price(parcel.kind,book.rate())*book.freight_multiplier()
+				book.truck.settle(parcel.kind)
 			book.cash += value
 			book.sold += 1
 			pulse = 1.0
@@ -161,10 +176,18 @@ func _release(source: int) -> void:
 		return
 	var node: Node3D = pool.pop_back()
 	node.position = Vector3(M.DROP_X[source],2.01,0)
-	node.get_child(0).material_override = S.material(M.PAINT[source])
+	var kind: int = book.truck.reserve()
+	var express := kind>=0
+	if not express:
+		kind = book.mineral(source)
+	node.get_node("Rim").material_override = S.material(M.PAINT[kind])
+	node.get_node("Express").visible = express
+	var ore := node.get_node("Ore")
+	for i in range(ore.get_child_count()):
+		ore.get_child(i).visible = i==kind
 	node.scale = Vector3.ONE
 	node.show()
-	cargo.append({"node":node,"value":book.crate_value(source),"age":0.0})
+	cargo.append({"node":node,"kind":kind,"express":express,"value":book.crate_value(source),"age":0.0})
 
 func _load_aircraft(travel: float) -> void:
 	for i in range(outgoing.size()-1,-1,-1):

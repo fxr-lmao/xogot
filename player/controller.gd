@@ -192,7 +192,8 @@ func _camera_step(delta: float) -> void:
 	camera.position = Vector3(0, 0, maxf(arm_length - 0.035, 0.06))
 	camera.rotation = Vector3((0.084 if rig.equipped>=0 else 0.112)*(1.0-camera_duck)*smoothstep(1.55,4.0,arm_length),0,0)
 	camera.fov = lerpf(camera.fov, 66.0 if state == "Run" else 61.0, 1.0 - exp(-6.0 * delta))
-	rig.visible = arm_length > 1.48 or controls != null and controls.overview
+	# An obstruction behind the pilot only matters in the chase view.
+	rig.visible = arm_length > 1.48 or not camera.current
 
 func _draw_capsule() -> void:
 	var r := capsule.radius

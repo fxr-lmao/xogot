@@ -2,6 +2,7 @@
 extends Node3D
 
 const S = preload("res://world/shapes.gd")
+const M = preload("res://tycoon/machines.gd")
 const INK := "254057"
 const MILK := "fffbee"
 const LEMON := "ffc434"
@@ -14,6 +15,7 @@ func _ready() -> void:
 	rng.seed = 4201
 	_airfield()
 	_apron()
+	_ore_lift()
 	_edge()
 	S.batch(self)
 	var sky := S.joint(self, Vector3.ZERO, "Skyline")
@@ -76,6 +78,8 @@ func _edge() -> void:
 			S.box(self, Vector3(x,0.4,side*19.7),Vector3(0.19,0.1,0.19),LEMON)
 		for i in range(7):
 			var base := Vector3(side*rng.randf_range(14.1,16.4),0,-16.5 + i*5.35)
+			if side<0 and absf(base.z-3.45)<3.0:
+				base.z = 7.12
 			_pine(self,base,rng.randf_range(0.7,1.32))
 			S.solid(self,base+Vector3.UP*1.28, Vector3(0.43,2.56,0.43))
 		for z in [-18,18]:
@@ -87,6 +91,8 @@ func _edge() -> void:
 			var x: float = side*rng.randf_range(13.5,16.5)
 			var z := rng.randf_range(-19.0,19.0)
 			var w := rng.randf_range(0.36,1.2)
+			if side<0 and absf(z-3.45)<2.3:
+				continue
 			S.shape(self,"rock",Vector3(x,0.18*w,z),Vector3(1.35,0.95,1.14)*w,"90a696",Vector3(0,i*34,0))
 			S.solid(self,Vector3(x,0.268*w,z),Vector3(0.93,0.534,0.83)*w)
 	for base in [Vector3(8.4,0,6.2), Vector3(-8.4,0,6.2), Vector3(9.1,0,-5.2), Vector3(-9.1,0,-5.2)]:
@@ -161,3 +167,21 @@ func _apron() -> void:
 				S.box(self,p+Vector3(sign_x*0.411,0,2.1),Vector3(0.078,1.72,0.086),MILK)
 				for sign_z in [-1,1]:
 					S.box(self,p+Vector3(0,0.899*sign_x,sign_z*2.04),Vector3(1.95,0.12,0.12),INK)
+
+func _ore_lift() -> void:
+	# The west lift conceals the change from the mine track to the apron.
+	var dock := S.joint(self,Vector3(-15.0,0,3.45),"OreLift")
+	S.box(dock,Vector3(2.36,0.017,0),Vector3(9.43,0.036,3.74),M.MID)
+	S.solid(dock,Vector3(-2.24,1.59,0),Vector3(0.21,3.18,3.72),M.BLACK)
+	S.solid(dock,Vector3(0,3.18,0),Vector3(4.68,0.34,3.8),M.MID)
+	S.box(dock,Vector3(0,3.41,0),Vector3(4.76,0.14,3.93),MILK)
+	for d in [-1,1]:
+		S.solid(dock,Vector3(0,1.5,d*1.72),Vector3(4.6,3.05,0.25),INK)
+		S.box(dock,Vector3(0,2.04,d*1.865),Vector3(4.6,1.76,0.084),AQUA)
+		S.box(dock,Vector3(0,2.06,d*1.93),Vector3(3.44,0.86,0.124),M.BLACK)
+		M.light(dock,Vector3(2.31,1.54,d*1.64),Vector3(0.12,2.95,0.12),"3bffd1")
+		for i in range(8):
+			S.box(dock,Vector3(2.66+0.59*i,0.044,d*1.52),Vector3(0.29,0.012,0.18),LEMON,Vector3(0,d*30,0))
+	M.stripes(dock,Vector3(0,0.82,1.86),4.51)
+	M.signboard(dock,Vector3(0,2.06,2.01),"ORE  LIFT",0.43)
+	S.batch(dock)

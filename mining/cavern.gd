@@ -64,10 +64,7 @@ func build(root: Node3D) -> void:
 	S.box(stage,Vector3(TRACK,3.84,-9.18),Vector3(4.68,0.82,0.18),IRON)
 	M.signboard(stage,Vector3(TRACK,3.84,-9.04),"CRYSTAL   HOLLOW",0.32,"ffda85")
 	M.stripes(stage,Vector3(TRACK,3.35,-9.21),4.6)
-	M.stripes(stage,Vector3(TRACK,0.84,-11.64),4.6)
-	S.solid(stage,Vector3(TRACK,0.5,-11.7),Vector3(5,1,0.18),DARK_WOOD)
-	_cart(stage,3.0)
-	_cart(stage,-7.3)
+	M.signboard(stage,Vector3(TRACK,2.94,-9.04),"ORE   FREIGHT",0.23,"7dffe4")
 	_arch(stage,Vector3(6.9,0,-7.6),7.2,5.9,true)
 	_arch(stage,Vector3(-9.2,0,-4.7),4.6,5.5,true)
 	_arch(stage,Vector3(6.8,0,9.5),7.5,5.3,true)
@@ -120,22 +117,6 @@ func _rails(stage: Node3D) -> void:
 	for side in [-1,1]:
 		S.box(stage,Vector3(TRACK+side*0.6,0.073,-2.7),Vector3(0.12,0.067,31.8),IRON)
 		S.box(stage,Vector3(TRACK+side*0.6,0.111,-2.7),Vector3(0.117,0.032,31.8),"9cabc3")
-
-func _cart(stage: Node3D, z: float) -> void:
-	var pos := Vector3(TRACK,0,z)
-	S.solid(stage,pos+Vector3.UP*0.68,Vector3(1.55,1.36,1.95))
-	for side in [-1,1]:
-		for k in [-1,1]:
-			S.tube(stage,pos+Vector3(0.607*side,0.36,0.627*k),Vector3(0.49,0.195,0.49),IRON,Vector3(0,0,90))
-			S.tube(stage,pos+Vector3(0.722*side,0.36,0.627*k),Vector3(0.241,0.078,0.241),"8399ad",Vector3(0,0,90))
-	S.box(stage,pos+Vector3.UP*0.91,Vector3(1.43,0.83,1.86),"bc582e")
-	for i in range(3):
-		S.box(stage,pos+Vector3.UP*(0.57+i*0.37),Vector3(1.56,0.105,1.98),IRON)
-	for side in [-1,1]:
-		S.box(stage,pos+Vector3.RIGHT*side*0.649+Vector3.UP*0.936,Vector3(0.174,0.861,1.945),"f49937")
-	G.stone(stage,pos+Vector3.UP*1.29,Vector3(1.39,0.75,1.8),"343550")
-	for j in range(5):
-		G.crystal(stage,1 if z<0 else 2,pos+Vector3(0.13*(j-2),1.27,0.47*sin(j)),0.82,0.32,Vector3(j*11-22,17,(2-j)*21))
 
 func _arch(stage: Node3D, pos: Vector3, w: float, h: float, lit: bool) -> void:
 	for side in [-1,1]:

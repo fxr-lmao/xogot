@@ -2,6 +2,7 @@
 extends RefCounted
 
 const S = preload("res://world/shapes.gd")
+const G = preload("res://mining/gems.gd")
 const BLACK := "15233c"
 const MID := "334660"
 const SILVER := "95b0bf"
@@ -9,7 +10,7 @@ const MILK := "fff8e7"
 const ORANGE := "fb8621"
 const CYAN := "12cfd5"
 const GOLD := "ffc537"
-const PAINT := ["197cdd","10b893","ff7621"]
+const PAINT := ["197cdd","9946da","ff7621","db214c"]
 const GLASS := ["56f5ff","ffde41","e287ff"]
 const GATE := ["07a5bd","ffa817","984ae5"]
 const DROP_X := [-6.6,-4.0,-1.4]
@@ -140,7 +141,7 @@ static func dropper(root: Node3D, index: int) -> Node3D:
 	S.box(base,Vector3(0,4.042,-0.23),Vector3(2.02,0.169,2.24),MILK)
 	S.box(base,Vector3(0,4.18,-0.23),Vector3(1.76,0.122,1.99),MID)
 	S.box(base,Vector3(0,3.401,0.87),Vector3(1.182,0.699,0.155),BLACK)
-	signboard(base,Vector3(0,3.43,0.96),"D 0"+str(index+1),0.392)
+	signboard(base,Vector3(0,3.43,0.96),"D 0"+str(index+1),0.392).name = "OreLabel"
 	S.box(base,Vector3(0,2.868,0),Vector3(1.93,0.235,1.71),BLACK)
 	stripes(base,Vector3(0,2.88,0.869),1.78)
 	S.batch(base)
@@ -172,15 +173,19 @@ static func gate(root: Node3D, index: int) -> Node3D:
 	light(scan,Vector3.ZERO,Vector3(0.08,0.043,2.08),glow)
 	return scan
 
-static func crate(root: Node3D) -> Node3D:
+static func shipment(root: Node3D) -> Node3D:
 	var parcel := S.joint(root,Vector3.ZERO,"Shipment")
-	var cargo := S.box(parcel,Vector3.ZERO,Vector3(0.782,0.699,0.76),PAINT[0])
-	cargo.name = "Shell"
-	for side in [-1,1]:
-		S.box(parcel,Vector3(side*0.26,0,0),Vector3(0.072,0.737,0.805),MILK)
-	S.box(parcel,Vector3(0,0,0.39),Vector3(0.31,0.277,0.027),BLACK)
-	S.box(parcel,Vector3(0,0,0.412),Vector3(0.196,0.109,0.022),GOLD)
-	S.box(parcel,Vector3(0,0.354,0),Vector3(0.81,0.061,0.8),MID)
+	# Gate colours belong on the carrier rim so the gem stays identifiable.
+	S.shape(parcel,"hex",Vector3(0,-0.25,0),Vector3(0.92,0.16,0.92),MID).name = "Rim"
+	S.shape(parcel,"hex",Vector3(0,-0.16,0),Vector3(0.78,0.045,0.78),BLACK)
+	var gems := S.joint(parcel,Vector3(0,-0.15,0),"Ore")
+	for i in range(PAINT.size()):
+		var cluster := S.joint(gems)
+		G.crystal(cluster,i,Vector3.ZERO,0.86,0.51,Vector3(-7,15,-5))
+		G.crystal(cluster,i,Vector3(-0.19,0,0.09),0.55,0.28,Vector3(13,7,21))
+		G.crystal(cluster,i,Vector3(0.16,0,0.12),0.42,0.25,Vector3(23,17,-29))
+		S.batch(cluster,false)
+	light(parcel,Vector3(0,-0.25,0.436),Vector3(0.31,0.11,0.083),GOLD).name = "Express"
 	return parcel
 
 static func loading_belt(root: Node3D, material: ShaderMaterial) -> void:
