@@ -43,6 +43,7 @@ var cash := 0
 var stars := []
 var audio_on := true
 var sold := 0
+var astronaut := false
 var style := 0
 var sensitivity := 1
 var zoom := 1
@@ -112,7 +113,7 @@ func store(path: String = SAVE) -> bool:
 	file.store_string(JSON.stringify({"version":1,"levels":levels,"cash":cash,
 		"stars":stars,"audio":audio_on,"sold":sold,"mining":bag.pack(),
 		"truck":truck.pack(),"bosses":bosses,
-		"style":style,"sensitivity":sensitivity,"zoom":zoom,"veins":veins}))
+		"style":style,"astronaut":astronaut,"sensitivity":sensitivity,"zoom":zoom,"veins":veins}))
 	file.flush()
 	var success := file.get_error() == OK
 	file.close()
@@ -155,6 +156,7 @@ func restore(path: String = SAVE) -> bool:
 	truck = Freight.new()
 	truck.restore(data.get("truck"))
 	bosses = _option(data.get("bosses"),2,0)
+	astronaut = data.get("astronaut",false) == true
 	style = _option(data.get("style"),preload("res://player/suit.gd").PALETTES.size()-1,0)
 	sensitivity = _option(data.get("sensitivity"),2,1)
 	zoom = _option(data.get("zoom"),2,1)

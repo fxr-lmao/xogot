@@ -6,6 +6,7 @@ const Art = preload("res://islands/art.gd")
 const Layout = preload("res://islands/layout.gd")
 const NONE := Vector3i(1000,0,1000)
 const VEINS := {
+	Vector3i(-42,0,2):"amethyst",Vector3i(42,0,2):"sunstone",
 	Vector3i(12,0,-1):"stone",Vector3i(14,0,3):"aqua",
 	Vector3i(15,0,-3):"amethyst",Vector3i(18,0,1):"stone",
 	Vector3i(20,0,-3):"sunstone",Vector3i(22,0,3):"ruby",
@@ -55,10 +56,11 @@ func _tree(c: Vector3i) -> void:
 		S.tube(root,Vector3.UP*0.28,Vector3(0.13,0.56,0.13),Art.BARK)
 		for i in range(3):
 			var width := 0.86-0.18*i
-			var tint: String = ["369164","56cb75","acf376"][i]
 			if pack.cherries.has(c):
-				tint = ["cf5981","ff94bf","ffd2cd"][i]
-			S.shape(root,"pine",Vector3.UP*(0.52+i*0.22),Vector3(width,0.55,width),tint)
+				var d := Vector3.BACK.rotated(Vector3.UP,TAU*i/3.0)
+				S.shape(root,"rock",Vector3.UP*(0.6+0.16*i)+d*0.19,Vector3(0.58,0.49,0.57),["cf5981","ff94bf","ffd2cd"][i])
+			else:
+				S.shape(root,"pine",Vector3.UP*(0.52+i*0.22),Vector3(width,0.55,width),["369164","56cb75","acf376"][i])
 		S.batch(root)
 		root.scale = Vector3.ONE*(1.0-pack.trees[c]/Layout.SAPLING_TIME*0.65)
 
@@ -193,6 +195,10 @@ func _nearby() -> void:
 			if pack.quarry_timers.has(str(c)):
 				_timer(foot,c,pack.quarry_timers[str(c)],pack.title(VEINS[c]))
 	action = "Gather" if home else game.village.prompt()
+	if home and game.home.bench.nearby(game.pilot.position) and game.home.bench.global_position.distance_to(game.pilot.position)<best:
+		focus = NONE
+		kind = ""
+		action = "Craft"
 	ring.visible = focus!=NONE
 	if ring.visible:
 		action = "Harvest" if home and (pack.crops.has(focus) or kind=="cherry") else ("Chop" if kind=="log" else "Mine")
@@ -231,6 +237,10 @@ func advance(dt: float) -> void:
 	var held: bool = ui.strike_id!=ui.FREE or ui.key_held
 	if focus!=target or not held or ui.jump or not pilot.is_on_floor() or ui.movement().length()>0.1:
 		cancel()
+	if tap and action=="Craft":
+		ui._activate("bag")
+		ui.panels.page = "Craft"
+		return
 	if tap and action=="Trade":
 		ui.open_trade()
 		return
@@ -249,6 +259,10 @@ func advance(dt: float) -> void:
 				game.home.harvest(focus)
 			rest = 0.32
 		return
+	if action=="Mine" and pack.amount("pick")==0:
+		if tap:
+			ui.message("Craft a pick at the blueprint table with one log",3)
+		return
 	if not held or ui.jump or not pilot.is_on_floor() or ui.movement().length()>0.1:
 		if tap:
 			ui.message("Stand still and hold "+action)
@@ -259,7 +273,7 @@ func advance(dt: float) -> void:
 	if target==NONE:
 		_begin()
 	var previous := work
-	work += dt/float([0.66,0.52,0.41][pack.tool])
+	work += dt/(0.66 if kind=="log" else float([0.66,0.52,0.41][pack.tool]))
 	pilot.rig.swing_phase = fmod(work,1.0)
 	var hit := floori(previous+0.44)<floori(work+0.44)
 	if hit:

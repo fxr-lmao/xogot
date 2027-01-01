@@ -36,7 +36,27 @@ func equip(level: int) -> void:
 		add_child(tool)
 		tool.build(level)
 
+func set_astronaut(space: bool) -> void:
+	if suit.astronaut==space:
+		return
+	var palette := suit.index
+	var amount := suit.display_width
+	waist.free()
+	for limbs in [thighs,shins,boots]:
+		for limb in limbs:
+			limb.free()
+		limbs.clear()
+	arms.clear()
+	elbows.clear()
+	suit = preload("res://player/suit.gd").new(space)
+	suit.display_width = amount
+	suit.set_palette(palette)
+	_assemble()
+
 func _ready() -> void:
+	_assemble()
+
+func _assemble() -> void:
 	waist = S.joint(self, Vector3.ZERO, "Spine")
 	suit.build_body(waist)
 	helmet = S.joint(waist,Vector3(0,0.80,0),"Helmet")
@@ -58,7 +78,7 @@ func land(drop_speed: float) -> void:
 
 func animate(dt: float, state: String, speed: float, vy: float, height: float) -> void:
 	clock += dt
-	suit.animate(clock,speed,tuck,squat,vy,impact,equipped>=0)
+	suit.animate(dt,clock,speed,tuck,squat,vy,impact,equipped>=0)
 	var blend := 1.0 - exp(-18.0 * dt)
 	pace = lerpf(pace, clampf(speed / 1.35, 0, 1), blend)
 	sprint = lerpf(sprint, 1.0 if state == "Run" else 0.0, blend)

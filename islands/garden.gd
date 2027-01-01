@@ -13,6 +13,7 @@ var pieces := {}
 var rotors := {}
 var fields := {}
 var building := false
+var bench := preload("res://islands/workshop.gd").new()
 var grid := preload("res://islands/grid.gd").new()
 var border: Node3D
 var cursor := NONE
@@ -25,6 +26,8 @@ func setup(root_game) -> void:
 	rng.seed = 678
 	Art.sky(self,rng,false)
 	Art.portal_islet(self)
+	add_child(bench)
+	bench.setup(pack)
 	for z in range(-8,9):
 		rows[z] = Art.turf_row(self,z,pack)
 	add_child(grid)
@@ -112,11 +115,10 @@ func harvest(c: Vector3i,automatic := false) -> void:
 		game._save()
 
 func set_mode(id: String) -> void:
-	if not pack.selectable(id):
+	if not pack.select(id):
 		return
 	game.gathering.cancel()
-	pack.select(id)
-	building = id!="hand"
+	building = id not in ["axe","pick"]
 	grid.sync(pack)
 	cursor = NONE
 	game.ui.clear_input(true)
@@ -166,12 +168,14 @@ func problem(c: Vector3i,id: String) -> String:
 		return "Move closer to the square"
 	if absi(c.x)>Layout.LIMIT or absi(c.z)>Layout.LIMIT or c.y>Layout.HEIGHT or c.y<0:
 		return "Outside the build area"
+	if pack.at_bench(c):
+		return "Keep the crafting table clear"
 	if Layout.protected(c):
 		return "Keep the portal and spawn clear"
 	if pack.cherries.has(c) and id=="remove":
 		return ""
 	if pack.rocks.has(c) or pack.trees.get(c,-1)==0:
-		return "Choose Hand and hold Chop or Mine"
+		return "Exit building and hold Chop or Mine"
 	if id=="remove":
 		if pack.crops.has(c) or pack.trees.has(c):
 			return ""
@@ -257,13 +261,26 @@ func place(c: Vector3i) -> void:
 		if was_hole!=pack.holes.has(c):
 			_redraw_row(c.z-1)
 			_redraw_row(c.z+1)
-	grid.sync(pack)
+	if id!="remove" and pack.amount(id)<=0:
+		set_mode("axe")
+	else:
+		grid.sync(pack)
 	game.ui.toast_time = 0
 	game.chimes.cue("pick" if id=="remove" else "star")
 	game._burst(to_global(Vector3(c)),Color("64ffd4"),5)
 	game._save()
 
 func advance(dt: float) -> void:
+	if pack.upgrade_left>0:
+		game.dirty = true
+		if pack.advance_upgrade(dt):
+			bench.rebuild(pack)
+			game.chimes.cue("purchase")
+			game.ui.message(pack.STATIONS[pack.tier-1]+" ready",3)
+			game._save()
+	bench.refresh(pack,dt)
+	if building and pack.selected!="remove" and pack.amount(pack.selected)==0:
+		set_mode("axe")
 	farm_time += dt
 	if farm_time>=0.25:
 		_tend(farm_time)

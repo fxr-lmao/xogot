@@ -9,7 +9,7 @@ const RIM := Color("fff2cbac")
 const HONEY := Color("ffca57")
 const JADE := Color("79efbf")
 const CLOUD := Color("fdf6e1")
-const LABELS := {"travel":"Guide","bag":"Inventory","pilot":"Outfit","view":"Build"}
+const LABELS := {"travel":"Guide","bag":"Inventory","pilot":"Outfit","view":"Break"}
 var panels := preload("res://islands/panels.gd").new()
 var guide_open := false
 var bar_choice := ""
@@ -79,7 +79,7 @@ func open_trade() -> void:
 	elif stall=="exchange":
 		panels.item = "wheat"
 		for id in Pack.ITEMS:
-			if id!="pick" and factory.account.bag.amount(id)>0:
+			if id not in ["pick","axe"] and factory.account.bag.amount(id)>0:
 				panels.item = id
 				if id=="wheat":
 					break
@@ -95,6 +95,7 @@ func _activate(action: String) -> void:
 			elif action=="bag":
 				bag_open = not bag_open
 				panels.store = ""
+				panels.confirming = false
 				panels.page = "Items"
 			else:
 				locker.toggle()
@@ -102,7 +103,7 @@ func _activate(action: String) -> void:
 					factory._save()
 		"view":
 			if factory.zone==factory.HOME:
-				bar_choice = "hand" if factory.home.building else "turf"
+				bar_choice = "axe" if factory.home.building else "remove"
 			else:
 				open_trade()
 		"strike":
@@ -112,6 +113,10 @@ func _activate(action: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not factory or factory.transit>=0 or paused:
+		return
+	if panels.confirming and event is InputEventKey:
+		if event.pressed and event.keycode==KEY_ESCAPE:
+			panels.confirming = false
 		return
 	if event is InputEventKey:
 		if event.keycode==KEY_E and not event.pressed:
@@ -134,12 +139,12 @@ func _input(event: InputEvent) -> void:
 					bar_choice = factory.account.bag.bar[num]
 					return
 				if event.keycode==KEY_ESCAPE and factory.home.building:
-					bar_choice = "hand"
+					bar_choice = "axe"
 					return
 	super._input(event)
 
 func bar_rect(i: int) -> Rect2:
-	return Rect2(Vector2(size.x*0.5-285+i*64,size.y-89),Vector2(58,62))
+	return Rect2(Vector2(size.x*0.5-32*factory.account.bag.bar.size()+3+i*64,size.y-89),Vector2(58,62))
 
 func aim() -> Vector2:
 	return size*Vector2(0.5,0.51)
@@ -228,7 +233,7 @@ func _navigation(title: String) -> void:
 			label = "Done"
 			_line(c-Vector2(0,9),[Vector2(-12,0),Vector2(-3,9),Vector2(12,-9)],INK,5)
 		else:
-			Icons.nav(self,c-Vector2(0,9),id)
+			Icons.nav(self,c-Vector2(0,9),"astro" if id=="pilot" and factory.account.astronaut else id)
 		_text(c+Vector2(0,18),label,15,INK if active else CLOUD)
 	var reset: Vector2 = centers.reset
 	_round(reset,25,INK,RIM)
@@ -360,7 +365,7 @@ func _action_button() -> void:
 	var work = factory.gathering
 	var c: Vector2 = centers.strike
 	var action: String = work.action
-	var icon: String = {"Harvest":work.kind,"Chop":"log","Mine":"pick","Trade":"seed","Talk":"hand"}.get(action,"hand")
+	var icon: String = {"Craft":"plans","Harvest":work.kind,"Chop":"axe","Mine":"pick","Trade":"seed","Talk":"hand"}.get(action,"hand")
 	if factory.zone==factory.MARKET:
 		if action=="":
 			return
@@ -399,7 +404,7 @@ func _hotbar() -> void:
 	var pack = factory.account.bag
 	var home = factory.home
 	var selected: String = pack.selected
-	var desc := "Follow the path and bridge to the portal"
+	var desc := "Chop the cedar, then craft at the table" if not pack.amount("pick") else "Build a bridge with planks or grass"
 	if home.building:
 		desc = pack.title(selected)+"   •   Tap a square or drag to look"
 		if selected=="remove":
@@ -410,25 +415,26 @@ func _hotbar() -> void:
 			desc = pack.title(selected)+"   •   Tap + to extend the edge"
 		if selected!="remove" and pack.amount(selected)==0:
 			desc = "Out of "+pack.title(selected)+"   •   Open Inventory"
+	elif factory.gathering.action=="Mine" and pack.amount("pick")==0:
+		desc = "Use one log to craft a pick at the blueprint table"
+	elif factory.gathering.action=="Craft":
+		desc = pack.STATIONS[pack.tier-1]+"   •   Craft or upgrade"
 	elif factory.gathering.focus!=factory.gathering.NONE:
 		desc = "Harvest   •   "+pack.title(factory.gathering.kind) if factory.gathering.action=="Harvest" else "Hold "+factory.gathering.action+" or E"
 	elif player.position.z< -8:
 		desc = "Walk through the gold portal to Kite Island"
 	if toast_time<=0 or home.building:
 		_hint(desc,Vector2(size.x*0.5,size.y-125))
-	_board(Rect2(size.x*0.5-294,size.y-98,588,80),INK,RIM,22,2)
+	var w: float = 12+64*pack.bar.size()
+	_board(Rect2((size.x-w)*0.5,size.y-98,w,80),INK,RIM,22,2)
 	for i in range(pack.bar.size()):
 		var id: String = pack.bar[i]
 		var slot := bar_rect(i)
 		var on := selected==id
 		var count: int = pack.amount(id)
-		var have := id in ["hand","remove"] or count>0
-		var fill := Color("336762") if on else (SEA if have else Color("22364b"))
-		_board(slot,fill,HONEY if on else Color("ffffff27"),14,3 if on else 1)
+		_board(slot,Color("336762") if on else SEA,HONEY if on else Color("ffffff27"),14,3 if on else 1)
 		var c := slot.get_center()
 		Icons.item(self,c-Vector2(0,4),18,id)
 		_text(slot.position+Vector2(10,11),str(i+1),11,HONEY if on else Color("acc6ce"))
-		if not have:
-			_board(slot.grow(-2),Color("1622374d"),Color.TRANSPARENT,12,0)
-		var n := str(count) if id not in ["hand","remove"] else ("Hand" if id=="hand" else "Break")
-		_text(c+Vector2(0,19),n,14,HONEY if on else (CLOUD if have else Color("96abba")))
+		var n: String = str(count) if id not in ["axe","pick"] else ("Axe" if id=="axe" else "Pick")
+		_text(c+Vector2(0,19),n,14,HONEY if on else CLOUD)

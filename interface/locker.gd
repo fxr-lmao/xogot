@@ -56,6 +56,7 @@ func toggle() -> void:
 	greeting = 0.0
 	touched = false
 	model.rotation.y = PI-0.44
+	model.set_astronaut(ui.factory.account.astronaut)
 	model.suit.set_palette(ui.factory.account.style)
 	set_process(active)
 
@@ -80,6 +81,8 @@ func regions() -> Dictionary:
 	var p := frame().position
 	var list := {"close":Rect2(p+Vector2(748,14),Vector2(68,66)),
 		"done":Rect2(p+Vector2(430,467),Vector2(364,65)),
+		"fox":Rect2(p+Vector2(36,494),Vector2(150,50)),
+		"astro":Rect2(p+Vector2(196,494),Vector2(186,50)),
 		"hit":Rect2(p+Vector2(24,26),Vector2(85,38)),
 		"turn":Rect2(p+Vector2(12,12),Vector2(393,544))}
 	for i in range(5):
@@ -103,6 +106,12 @@ func press(id: int, point: Vector2) -> void:
 			return
 		if key=="hit":
 			ui._activate("hit")
+			return
+		if key in ["fox","astro"]:
+			book.astronaut = key=="astro"
+			model.set_astronaut(book.astronaut)
+			ui.factory.apply_preferences()
+			ui.factory.dirty = true
 			return
 		if key=="turn":
 			if finger==FREE:
@@ -155,13 +164,17 @@ func draw_panel() -> void:
 	ui.draw_texture_rect(preview.get_texture(),Rect2(focus-extent*0.5,extent),false)
 	ui._board(buttons.hit,ui.GOLD if ui.show_hitbox else PANEL,Color("a3d3d444"),14,1)
 	ui._text(buttons.hit.get_center(),"Hitbox",15,PANEL if ui.show_hitbox else LIGHT)
-	ui._text(p+Vector2(207,521),"‹    Drag to turn    ›",18,LIGHT)
+	ui._text(p+Vector2(324,45),"Drag to turn",15,LIGHT)
+	for key in ["fox","astro"]:
+		var chosen: bool = book.astronaut==(key=="astro")
+		ui._board(buttons[key],accent if chosen else PANEL,Color("a3d3d444"),14,1)
+		ui._text(buttons[key].get_center(),"Fox" if key=="fox" else "Astronaut",18,PANEL if chosen else ui.ICE)
 	ui.draw_string(ui.face,p+Vector2(430,65),"Outfit",HORIZONTAL_ALIGNMENT_LEFT,-1,36,ui.ICE)
 	var c: Vector2 = buttons.close.get_center()
 	ui._button(c,23,DIM)
 	for d in [-1,1]:
 		ui.draw_line(c-Vector2(8*d,8),c+Vector2(8*d,8),ui.ICE,3,true)
-	ui.draw_string(ui.face,p+Vector2(433,128),"Fur & scarf",HORIZONTAL_ALIGNMENT_LEFT,-1,20,LIGHT)
+	ui.draw_string(ui.face,p+Vector2(433,128),"Flight suit" if book.astronaut else "Fur & scarf",HORIZONTAL_ALIGNMENT_LEFT,-1,20,LIGHT)
 	ui._text(p+Vector2(723,121),tone[0],20,accent)
 	for i in range(5):
 		var mid: Vector2 = buttons["color"+str(i)].get_center()

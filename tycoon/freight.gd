@@ -11,7 +11,7 @@ enum { LOADING, OUTBOUND, UNLOADING, RETURNING }
 var tier := 0
 var stock := [0,0,0,0]
 var reserved := [0,0,0,0]
-var state := LOADING
+var state: int = LOADING
 var remaining := 0.0
 
 func size() -> int:
