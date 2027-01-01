@@ -3,16 +3,16 @@ extends RefCounted
 
 # Suit colour, helmet stripe, scarf, helmet shell, instrument glow.
 const PALETTES := [
-	["Sunburst","ff8c22","008995","e23832","fff5da","40ffeb"],
+	["Sunburst","ef7833","177871","e14439","fff2ca","73f3cc"],
 	["Tidal","1dcfc4","1170ad","ffad26","e9faff","a2fff6"],
 	["Comet","8d64f6","ff63ac","ff497a","eae1ff","50fcff"],
 	["Blaze","f34145","253554","fbb328","ffefda","ffec66"],
 	["Nightfall","345075","ff9644","2ddac7","233351","49f3ff"]
 ]
 const NAVY := "142338"
-const BOOT := "2a405c"
+const BOOT := "593a39"
 const WHITE := "fff9e9"
-const ALLOY := "788fab"
+const ALLOY := "ffbd49"
 const DARK := "0a1829"
 const SUIT := "@1"
 const STRIPE := "@2"
@@ -34,6 +34,8 @@ var piece_key := ""
 var instrument: MeshInstance3D
 var flares := []
 var tails := []
+var brush: Node3D
+var sprout: Node3D
 var lamp: Node3D
 var band: StandardMaterial3D
 var display_width := 0.0
@@ -149,22 +151,28 @@ func build_body(waist: Node3D) -> void:
 	_part(Vector3(0,0.504,0.002),Vector3(0.591,0.172,0.554),SCARF,0.72,Vector3(0,0,-7),20)
 	_part(Vector3(0,0.47,-0.021),Vector3(0.573,0.103,0.546),SCARF,0.76,Vector3(5,0,9),20)
 	_part(Vector3(-0.231,0.486,0.164),Vector3(0.163,0.149,0.17),SCARF)
-	# A compact twin-nozzle flight pack, with an ore gauge above the wings.
-	_panel(Vector3(0,0.284,0.248),Vector3(0.423,0.403,0.268),NAVY)
-	_panel(Vector3(0,0.289,0.349),Vector3(0.36,0.334,0.107),BOOT)
-	_panel(Vector3(0,0.382,0.403),Vector3(0.306,0.09,0.023),DARK)
-	_panel(Vector3(0,0.198,0.402),Vector3(0.277,0.03,0.021),DARK)
-	for side in [-1,1]:
-		for j in range(2):
-			_panel(Vector3(side*(0.064-0.013*j),0.295-0.044*j,0.403),Vector3(0.157-j*0.036,0.035,0.019),WHITE,Vector3(0,0,side*24))
-		var x: float = 0.229*side
-		_part(Vector3(x,0.27,0.278),Vector3(0.142,0.346,0.151),SHELL,0.6)
-		_panel(Vector3(x,0.336,0.353),Vector3(0.077,0.092,0.024),STRIPE)
-		_part(Vector3(x,0.14,0.278),Vector3(0.148,0.103,0.158),DARK,0.5)
-		_part(Vector3(x,0.118,0.278),Vector3(0.15,0.032,0.158),LIT,0.6)
-		_part(Vector3(x,0.078,0.278),Vector3(0.13,0.06,0.138),ALLOY,0.49)
+	# A leather satchel with a rolled blanket, brass buckles and leaf badge.
+	_panel(Vector3(0,0.253,0.269),Vector3(0.487,0.39,0.268),"583637")
+	_panel(Vector3(0,0.245,0.319),Vector3(0.461,0.352,0.233),"b65c2b")
+	_panel(Vector3(0,0.316,0.419),Vector3(0.464,0.164,0.078),"e49042")
+	_panel(Vector3(0,0.28,0.459),Vector3(0.117,0.17,0.031),"754134")
+	_disc(Vector3(0,0.26,0.48),Vector3(0.09,0.09,0.025),ALLOY)
+	_part(Vector3(0,0.463,0.32),Vector3(0.613,0.152,0.16),STRIPE,0.69)
+	for d in [-1,1]:
+		_panel(Vector3(0.156*d,0.224,0.442),Vector3(0.046,0.309,0.043),BOOT)
+		_panel(Vector3(0.156*d,0.279,0.466),Vector3(0.063,0.054,0.021),ALLOY)
+		_part(Vector3(0.156*d,0.46,0.32),Vector3(0.055,0.166,0.174),BOOT,0.42)
+		_disc(Vector3(0.301*d,0.463,0.32),Vector3(0.026,0.10,0.11),SHELL)
+		_part(Vector3(0.237*d,0.185,0.26),Vector3(0.108,0.19,0.148),STRIPE,0.48)
 	_finish(waist)
-	instrument = S.box(waist,Vector3(0,0.382,0.418),Vector3(0.258,0.041,0.014),"ffffff")
+	brush = S.joint(waist,Vector3(0,-0.012,0.132),"Brush")
+	_start("FoxTail")
+	_part(Vector3(0,0,0.22),Vector3(0.185,0.18,0.45),SUIT,1.0,Vector3(24,0,0))
+	_part(Vector3(0,-0.076,0.456),Vector3(0.26,0.243,0.411),SUIT,0.88)
+	_part(Vector3(0,-0.013,0.641),Vector3(0.225,0.212,0.317),SHELL,1.0,Vector3(-33,0,0))
+	_part(Vector3(0,0.067,0.738),Vector3(0.116,0.134,0.214),SHELL,1.22,Vector3(-45,0,0))
+	_finish(brush)
+	instrument = S.box(waist,Vector3(0,0.151,0.44),Vector3(0.258,0.03,0.016),"ffffff")
 	instrument.material_override = band
 	instrument.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side in [-1,1]:
@@ -184,31 +192,37 @@ func build_body(waist: Node3D) -> void:
 		_finish(flap)
 
 func build_helmet(helmet: Node3D) -> void:
-	_start("Helmet")
-	_part(Vector3.ZERO,Vector3(0.713,0.62,0.694),SHELL,0.875,Vector3.ZERO,32)
-	# Inlaid centre stripe and raised trim on the back of the helmet.
-	_part(Vector3(0,0.002,0),Vector3(0.267,0.633,0.707),STRIPE,0.875,Vector3.ZERO,32)
-	_part(Vector3(0,0.004,0),Vector3(0.071,0.639,0.716),SHELL,0.875,Vector3.ZERO,32)
-	_panel(Vector3(0,-0.036,0.345),Vector3(0.269,0.116,0.046),NAVY)
-	for i in range(-1,2):
-		_panel(Vector3(i*0.066,-0.032,0.371),Vector3(0.042,0.045,0.014),LIT,Vector3(0,0,-14))
-	# Rim and rubber seal.
-	_part(Vector3(0,-0.03,-0.135),Vector3(0.719,0.454,0.535),NAVY,0.725,Vector3.ZERO,32)
-	for side in [-1,1]:
-		var p := Vector3(side*0.343,-0.033,0.03)
-		_disc(p,Vector3(0.133,0.297,0.286),NAVY)
-		_disc(p+Vector3.RIGHT*side*0.052,Vector3(0.075,0.231,0.224),SUIT)
-		_disc(p+Vector3.RIGHT*side*0.086,Vector3(0.06,0.156,0.155),BOOT)
-		_disc(p+Vector3.RIGHT*side*0.117,Vector3(0.02,0.09,0.09),LIT)
-		_panel(Vector3(0.305*side,-0.129,-0.154),Vector3(0.064,0.101,0.179),SHELL,Vector3(-23,0,0))
-	# Short radio whip with a luminous end cap.
-	_panel(Vector3(-0.361,0.112,0.119),Vector3(0.046,0.2,0.048),BOOT,Vector3(20,0,6))
-	_disc(Vector3(-0.372,0.219,0.157),Vector3(0.061,0.065,0.064),SUIT)
+	_start("FoxHood")
+	_part(Vector3.ZERO,Vector3(0.796,0.644,0.7),SUIT,0.82,Vector3.ZERO,28)
+	for d in [-1,1]:
+		# Two-tone ears, tufts on the cheeks and a pale muzzle.
+		var axis := Vector3(-8,0,-d*25)
+		_part(Vector3(0.288*d,0.243,0),Vector3(0.248,0.411,0.214),BOOT,1.03,axis,16)
+		_part(Vector3(0.277*d,0.228,0.026),Vector3(0.241,0.327,0.211),SUIT,0.95,axis,16)
+		_part(Vector3(0.296*d,0.255,-0.07),Vector3(0.142,0.253,0.137),"ffae8c",1.0,axis,16)
+		_part(Vector3(0.328*d,-0.106,-0.074),Vector3(0.269,0.206,0.389),SHELL,1.16,Vector3(0,d*23,d*21))
+		_part(Vector3(0.3*d,-0.178,-0.05),Vector3(0.259,0.168,0.334),SHELL,1.2,Vector3(0,d*20,-d*8))
+		_part(Vector3(0.179*d,-0.121,-0.243),Vector3(0.395,0.321,0.23),SHELL,0.97,Vector3(0,d*-27,d*18),20)
+		_part(Vector3(0.168*d,0.134,-0.315),Vector3(0.091,0.037,0.045),SHELL,0.86,Vector3(0,d*-27,d*-16))
+		_part(Vector3(0.081*d,-0.142,-0.339),Vector3(0.22,0.188,0.16),SHELL,0.93,Vector3.ZERO,20)
+	_part(Vector3(0,-0.089,-0.414),Vector3(0.112,0.076,0.063),DARK,0.94)
+	_part(Vector3(0,-0.178,-0.389),Vector3(0.104,0.065,0.062),"692937",0.96)
+	# Headband visible from behind the chase camera.
+	_part(Vector3(0,0.094,0.038),Vector3(0.789,0.086,0.692),STRIPE,0.59,Vector3(-8,0,0),28)
+	_panel(Vector3(0,0.136,0.375),Vector3(0.122,0.106,0.022),"7c4632")
+	_disc(Vector3(0,0.138,0.39),Vector3(0.065,0.067,0.014),ALLOY)
 	_finish(helmet)
-	_start("Visor")
-	_part(Vector3(0,-0.028,-0.152),Vector3(0.668,0.383,0.548),WHITE,0.735,Vector3.ZERO,40)
+	sprout = S.joint(helmet,Vector3(0,0.296,0.032),"Seedling")
+	_start("Sprout")
+	_part(Vector3(0,0.066,0),Vector3(0.038,0.174,0.037),"40763b")
+	for d in [-1,1]:
+		_part(Vector3(0.082*d,0.162+d*0.019,0),Vector3(0.247,0.088,0.157),"8fdf46" if d==1 else "55c358",1.24,Vector3(9,15,d*31+8),16)
+	_finish(sprout)
+	_start("Eyes")
+	for d in [-1,1]:
+		_disc(Vector3(0.155*d,0,-0.331),Vector3(0.104,0.139,0.054),DARK)
 	_finish(helmet).material_override = glass
-	lamp = S.joint(helmet,Vector3(0,0.191,-0.277),"Headlamp")
+	lamp = S.joint(helmet,Vector3(0,0.193,-0.284),"Headlamp")
 	_start("Lamp")
 	_panel(Vector3.ZERO,Vector3(0.222,0.111,0.132),NAVY)
 	_panel(Vector3(0,0,-0.062),Vector3(0.191,0.089,0.031),SUIT)
@@ -238,7 +252,7 @@ func build_side(i: int, arm: Node3D, elbow: Node3D, thigh: Node3D, shin: Node3D,
 	_start("Glove"+str(i))
 	_part(Vector3(0,-0.082,0),Vector3(0.202,0.267,0.215),SUIT)
 	_part(Vector3(0,-0.155,0),Vector3(0.212,0.097,0.224),NAVY,0.44)
-	_part(Vector3(0,-0.182,0),Vector3(0.218,0.031,0.224),LIT,0.6)
+	_part(Vector3(0,-0.182,0),Vector3(0.218,0.031,0.224),ALLOY,0.6)
 	_part(Vector3(0,-0.26,0),Vector3(0.202,0.213,0.223),BOOT,0.68)
 	_part(Vector3(-0.048*side,-0.237,-0.085),Vector3(0.117,0.129,0.108),NAVY)
 	_panel(Vector3(side*0.085,-0.252,0),Vector3(0.048,0.102,0.138),SHELL)
@@ -256,8 +270,8 @@ func build_side(i: int, arm: Node3D, elbow: Node3D, thigh: Node3D, shin: Node3D,
 	_part(Vector3(0,-0.2,0),Vector3(0.222,0.046,0.249),STRIPE,0.62)
 	_finish(shin)
 	_start("Boot")
-	_part(Vector3(0,0.022,-0.05),Vector3(0.238,0.201,0.364),NAVY,0.6)
-	_panel(Vector3(0,-0.047,-0.052),Vector3(0.247,0.052,0.377),WHITE)
+	_part(Vector3(0,0.022,-0.05),Vector3(0.254,0.215,0.374),BOOT,0.6)
+	_panel(Vector3(0,-0.047,-0.052),Vector3(0.259,0.052,0.389),"db9148")
 	_panel(Vector3(0,-0.079,-0.052),Vector3(0.25,0.036,0.378),DARK)
 	_panel(Vector3(0,0.026,-0.205),Vector3(0.214,0.079,0.069),BOOT)
 	_panel(Vector3(0,0.001,0.13),Vector3(0.166,0.069,0.037),SUIT)
@@ -268,6 +282,11 @@ func gauge(amount: int, capacity: int) -> void:
 
 func animate(clock: float, speed: float, tuck: float, squat: float, vy: float, impact: float, mining: bool) -> void:
 	var airflow := clampf(speed/6.0+tuck*0.58,0.0,1.0)
+	brush.rotation.y = 0.76+sin(clock*(2.5+airflow*3.0))*0.39
+	brush.rotation.x = -0.14-0.25*squat+0.094*sin(clock*4.2)
+	sprout.rotation.z = 0.13*sin(clock*3.6)+0.12*airflow*cos(clock*10.0)
+	sprout.rotation.x = 0.36*airflow
+	instrument.visible = mining
 	for i in range(2):
 		var wave := sin(clock*(5.5+4*airflow)+i*2)
 		tails[i].rotation = Vector3(0.94-0.94*airflow+0.23*wave-0.69*squat,-0.71+0.39*i+0.109*wave,0.27+i*0.46)

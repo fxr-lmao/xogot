@@ -1,6 +1,6 @@
 # Driftgarden
 
-A single-player island sandbox for Xogot on iPad and Godot 4. Dig up the ground, grow a forest and build a bridge to the portal on Lantern Rock. Across the portal, Kite Island has a market and an outdoor mining zone.
+A single-player island sandbox for Xogot on iPad and Godot 4. Dig up the ground, grow a forest and build a bridge to the portal on Lantern Rock. Across the portal, Kite Island has six shops, an orchard, roaming couriers and an outdoor quarry.
 
 ## Open on iPad
 
@@ -10,39 +10,74 @@ A single-player island sandbox for Xogot on iPad and Godot 4. Dig up the ground,
 
 See [Xogot’s import guide](https://docs.xogot.com/documentation/xogot/getting-started/) for details.
 
+## Your first harvest
+
+You start with **$0, a steel pick, three ripe wheat plants and one mature cedar**. Select **Hand** and tap **Harvest** next to each wheat plant. Save the wheat for Pip’s first delivery. Each plant gives one wheat and a chance to recover seed.
+
 ## Reach the main island
 
 1. Follow the tan path to the edge. The gold portal stands on a smaller island across a **nine-block gap**. You start with ten grass blocks and six cedar planks.
 2. Choose grass or planks. Tap the **+** squares over the gap to place blocks, walking forward as you build. Swipe to look around. Placing and breaking use the regular third-person view.
 3. Walk through the arch. The animated crossing places you two metres in front of the green portal, facing the market on **Kite Island**. Walk back through the green arch to return to Lantern Rock beside your bridge.
 4. Follow the rails to the right for **Sunrise Quarry**. Hold **Mine** by the highlighted boulder or deposit. The quarry supplies stone, aquamarine, amethyst, sunstone and ruby. Deposits refill after 11–28 seconds once you step clear.
-5. Tap **Trade** on Kite Island. Choose **Items** to sell materials or buy supplies. Use **Orders** to deliver three wheat to Pip for $95 and open the next request.
+5. Walk to Pip’s red counter and tap **Trade → Deliver order**. Your three wheat earn $95. Walk west to Fern’s green counter to buy seeds.
+
+## Kite Island
+
+Tap **Map** to see your position, the shops, the quarry, five roaming couriers and the home portal. The couriers pause when you approach. Tap **Talk** for directions and tips. **Trade** appears only at a counter. Step onto its striped rug to see what the shop offers.
+
+| Shop | What you can do |
+| --- | --- |
+| Fern’s Seeds | Buy wheat, carrot and potato seeds |
+| Pip’s Orders | Complete deliveries for coins |
+| Exchange | Sell individual items or whole stacks |
+| Bloom Nursery | Buy cedar saplings and cherry trees |
+| Oak Supply | Buy logs, stone and grass blocks |
+| Sky Forge | Upgrade the pick after mining four and twelve crystals |
+
+## Grow a garden
+
+At home, open **Inventory → Items**, select a seed or tree and tap **Select on hotbar**. Then tap an empty grass square. The new plant replaces the previous selection in slot 2 or 9. The other varieties stay in your inventory.
+
+| Plant | Shop price | Growth time | Harvest |
+| --- | --- | --- | --- |
+| Wheat | $4 | 24 seconds | 1 wheat |
+| Carrot | $12 | 40 seconds | 1 carrot |
+| Potato | $20 | 55 seconds | 1 potato |
+| Cedar | $14 | 3 minutes | 3 logs and 1 or 2 saplings |
+| Cherry tree | $160 | 3 minutes | 3 cherries, then 3 more every minute |
+
+Each wheat, carrot or potato harvest returns two matching seeds 30% of the time, one seed 65% of the time and no seeds 5% of the time. A Breeze mill uses a seed from the harvest or inventory to replant. If none are available the bed stays empty. Chopping a cedar always gives one sapling and has a 10% chance of giving a second.
+
+Harvesting cherries leaves the tree standing. Use **Break** if you want to move it. Walk near a growing plant to see its countdown.
 
 ## Build, farm and gather
 
-Use the left stick to move and drag the world to orbit the camera. Tap a square directly, or aim the centre dot and use the action button. Dragging to turn cancels placement. Tap **Done** or **Hand** to stop building. The **Guide** button gives tips wherever you are.
+Use the left stick to move and drag the world to orbit the camera. Tap a square directly, or aim the centre dot and use the action button. Dragging to turn cancels placement. Tap **Done** or **Hand** to stop building. Use **Guide** for tips at home and **Map** to navigate Kite Island.
 
 | Slot | Item | Action |
 | --- | --- | --- |
-| 1 | Hand | Harvest wheat or hold **Chop** or **Mine** on a highlighted resource |
-| 2 | Wheat seed | Plant on grass. Harvest after 24 seconds for one wheat and two seeds |
+| 1 | Hand | Harvest crops or hold **Chop** or **Mine** on a highlighted resource |
+| 2 | Crop seed | Plant wheat, carrots or potatoes on grass |
 | 3–5 | Grass, planks, bricks | Extend the edge, repair holes or stack blocks |
 | 6 | Tide lantern | Place a light |
-| 7 | Breeze mill | Harvest and replant wheat within four squares |
-| 8 | Break | Collect ground, placed blocks, crops or young saplings |
-| 9 | Sapling | Plant on open grass to grow a cedar in 36 seconds |
+| 7 | Breeze mill | Harvest and replant crops within four squares |
+| 8 | Break | Collect ground, placed blocks, crops, young saplings or cherry trees |
+| 9 | Tree | Plant a cedar or cherry tree on grass |
 
-Hold the action button through several tool swings. The gold ring shows progress. Releasing early or moving interrupts the action. A boulder gives three stone and a cedar gives three logs and a sapling. **Home rocks never respawn.** To replace a felled tree, plant a sapling on grass. You can buy more saplings at the market.
+Hold the action button through several tool swings. The gold ring shows progress. Releasing early or moving interrupts the action. Tool strikes throw chips, expose cracks and knock layers off deposits. Partially mined rocks retain their damage between visits. A boulder gives three stone. **Home rocks never respawn.** To replace a felled tree, plant a sapling on grass. You can buy more saplings at the market.
 
-Breaking a ground tile opens a hole you can fall through. The gold spawn square and the portal island stay intact. Clear the top of a block before taking its support. Leave bridges connected to the ground. If you fall, you return to your island checkpoint.
+Breaking a ground tile opens a hole you can fall through. The spawn square and the portal island stay intact. Clear the top of a block before taking its support. Leave bridges connected to the ground. If you fall, you return to your island checkpoint.
 
 The building area extends 24 squares from the centre in each direction. You can build seven levels up and have up to 480 placed pieces, 72 crops and 24 trees.
 
-On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 for the hotbar, I or B for inventory, V for Build or Trade and T for the guide. Escape closes a panel or exits building.
+On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 for the hotbar, I or B for inventory, V for Build or Trade and T for the guide or map. Escape closes a panel or exits building.
+
+Open **Outfit** or press **P** to turn the fox around, try five colors, and adjust camera distance or sensitivity. To check collisions, toggle **Hitbox** there or press **H**.
 
 ## Inventory and crafting
 
-**Items** holds separate stacks of supplies and up to 9,999 crystals across the four ore types. **Tools** lets you upgrade the pick with coins after mining enough crystals. **Orders** shows the next delivery. Open **Craft** anywhere to use the following recipes.
+**Items** holds separate stacks of supplies and up to 9,999 crystals across the four ore types. **Tools** shows pick and ore details. Buy upgrades at Sky Forge. **Orders** shows the next delivery. Open **Craft** anywhere to use the following recipes.
 
 | Ingredients | Result |
 | --- | --- |
@@ -54,16 +89,17 @@ On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 f
 
 ## Saves
 
-The project is now called **Driftgarden**. Progress lives in `user://driftgarden-v1.json`. On first launch the game looks for the previous Driftgarden save under the older Skypark Tycoon name, then tries the older freight save if accessible. It leaves the old files in place. Save access depends on how the device stores imported projects.
-
-Changes to terrain, structures, harvested resources, saplings, crops, quarry timers, orders and inventory persist. Plants grow and quarry deposits refill during play only. Harvested resources that were still on a cooldown in an older island save stay cleared.
+The visual update keeps your existing harvest-season save. It uses `user://driftgarden-v2.json` and leaves the earlier Driftgarden and Skypark saves untouched. Later launches resume the new save with your balance, pick, inventory, island builds, orders, plants and mining damage. Plant growth and quarry respawns advance during play only.
 
 ## Editing
 
 - `Driftgarden.tscn` is the standalone game scene. `islands/adventure.gd` handles travel between the garden and Kite Island.
-- `islands/garden.gd`, `layout.gd` and `grid.gd` handle terrain edits, crops, placement checks and edge markers.
+- `islands/garden.gd`, `layout.gd` and `grid.gd` handle terrain edits, crops, placement checks and edge markers. `islands/meadow.gd` builds a single visible floor per square and adds the exposed sides when you dig.
+- `islands/market.gd` controls the shops, roaming couriers and landmarks on Kite Island.
 - `islands/gathering.gd` runs tool swings, sapling growth and quarry replenishment. `art.gd` builds the islands and `gate.gd` builds the arches.
 - `islands/inventory.gd` defines stacks, recipes, prices and orders. `hud.gd`, `panels.gd` and `icons.gd` draw controls and menus.
+
+The HUD uses [Fredoka](interface/fredoka/OFL.txt), distributed under the SIL Open Font License.
 
 Skypark, Crystal Hollow, freight and guardian fights are inactive. Their original files and regression tests remain in the repository.
 
@@ -82,7 +118,7 @@ godot --headless --fixed-fps 60 --script tests/guardians.gd
 godot --headless --fixed-fps 60 --script tests/garden.gd
 ```
 
-The garden suite checks the third-person camera, touch controls, terrain collision, bridge traversal, both portal exits, timed gathering, the quarry, farming, crafting, trade and saves. The other suites exercise the preserved classic scene. The tests use headless Godot on Linux. They do not verify iPad hardware or Metal rendering.
+The garden suite checks the third-person camera, touch controls, visual floor coverage, terrain collision, bridge traversal, both portal exits, timed gathering, mining stages, drop probabilities, farming, crafting, vendor proximity, couriers, repeat cherry harvests and saves. The other suites exercise the preserved classic scene. The tests use headless Godot on Linux. They do not verify iPad hardware or Metal rendering.
 
 <details>
 <summary>Archived reference for the separate Skypark.tscn scene</summary>
@@ -193,3 +229,16 @@ The game stores progress in `user://freight-v1.json`. It saves purchases and sal
 Existing Skypark Tycoon saves keep their progress. Saves from before mining start with a steel pickaxe and an empty bag. Earlier builds did not store damaged rocks or remaining timers, so those deposits start at full health on your first visit after updating. Opening an older build that uses the same save can overwrite newer fields.
 
 </details>
+
+## Web player
+
+Install Godot 4.7.2 and its matching Web export templates. From the project directory, run the following commands to serve a single-threaded WebGL 2 build.
+
+```sh
+mkdir -p ../web
+godot --headless --editor --import
+godot --headless --export-release Web ../web/index.html
+python3 -m http.server 3000 --directory ../web --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:3000/ in a browser. For hosting, serve the whole web folder together over HTTPS with the application/wasm MIME type for .wasm. Browser storage is separate from the native save.

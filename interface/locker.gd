@@ -2,9 +2,9 @@ extends Node
 const Suit = preload("res://player/suit.gd")
 const Rig = preload("res://player/animator.gd")
 const FREE := -99
-const PANEL := Color("11273f")
+const PANEL := Color("16273b")
 const LIGHT := Color("b8d4e6")
-const DIM := Color("214059")
+const DIM := Color("284459")
 var active := false
 var preview: SubViewport
 var model
@@ -32,8 +32,8 @@ func _studio() -> void:
 	var cam := Camera3D.new()
 	preview.add_child(cam)
 	cam.fov = 32.0
-	cam.position = Vector3(0,1.39,3.55)
-	cam.look_at(Vector3(0,0.93,0))
+	cam.position = Vector3(0,1.39,4.1)
+	cam.look_at(Vector3(0,1.035,0))
 	cam.environment = Environment.new()
 	cam.environment.background_mode = Environment.BG_COLOR
 	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -43,7 +43,7 @@ func _studio() -> void:
 		var key := DirectionalLight3D.new()
 		key.rotation_degrees = Vector3(-34,-28 if j==0 else 137,0)
 		key.light_color = Color("ffedda") if j==0 else Color("77e6ff")
-		key.light_energy = 0.68 if j==0 else 0.96
+		key.light_energy = 0.48 if j==0 else 0.6
 		preview.add_child(key)
 
 func toggle() -> void:
@@ -80,6 +80,7 @@ func regions() -> Dictionary:
 	var p := frame().position
 	var list := {"close":Rect2(p+Vector2(748,14),Vector2(68,66)),
 		"done":Rect2(p+Vector2(430,467),Vector2(364,65)),
+		"hit":Rect2(p+Vector2(24,26),Vector2(85,38)),
 		"turn":Rect2(p+Vector2(12,12),Vector2(393,544))}
 	for i in range(5):
 		list["color"+str(i)] = Rect2(p+Vector2(428+i*75,145),Vector2(65,72))
@@ -99,6 +100,9 @@ func press(id: int, point: Vector2) -> void:
 			continue
 		if key in ["close","done"]:
 			ui._activate("pilot")
+			return
+		if key=="hit":
+			ui._activate("hit")
 			return
 		if key=="turn":
 			if finger==FREE:
@@ -134,9 +138,9 @@ func draw_panel() -> void:
 	var accent := Color(tone[5])
 	var focus := p+Vector2(207,261)
 	ui.draw_rect(Rect2(Vector2.ZERO,ui.size),Color("041329d6"))
-	ui._board(rect,PANEL,Color("4c718a"),27)
-	ui._board(buttons.turn,Color("183551"),Color.TRANSPARENT,22,0)
-	# Fine flight instrument markings and a soft pool under the boots.
+	ui._board(rect,PANEL,Color("e5dabe"),27)
+	ui._board(buttons.turn,Color("23485a"),Color.TRANSPARENT,22,0)
+	# A halo behind the turntable and a soft shadow beneath the boots.
 	for circle in [143,162]:
 		ui.draw_circle(focus,circle,Color(accent,0.14),false,1.6,true)
 	for i in range(48):
@@ -149,13 +153,15 @@ func draw_panel() -> void:
 	ui.draw_set_transform(Vector2.ZERO)
 	var extent := Vector2(378,472.5)
 	ui.draw_texture_rect(preview.get_texture(),Rect2(focus-extent*0.5,extent),false)
+	ui._board(buttons.hit,ui.GOLD if ui.show_hitbox else PANEL,Color("a3d3d444"),14,1)
+	ui._text(buttons.hit.get_center(),"Hitbox",15,PANEL if ui.show_hitbox else LIGHT)
 	ui._text(p+Vector2(207,521),"‹    Drag to turn    ›",18,LIGHT)
-	ui.draw_string(ui.face,p+Vector2(430,65),"Pilot",HORIZONTAL_ALIGNMENT_LEFT,-1,36,ui.ICE)
+	ui.draw_string(ui.face,p+Vector2(430,65),"Outfit",HORIZONTAL_ALIGNMENT_LEFT,-1,36,ui.ICE)
 	var c: Vector2 = buttons.close.get_center()
 	ui._button(c,23,DIM)
 	for d in [-1,1]:
 		ui.draw_line(c-Vector2(8*d,8),c+Vector2(8*d,8),ui.ICE,3,true)
-	ui.draw_string(ui.face,p+Vector2(433,128),"Flight suit",HORIZONTAL_ALIGNMENT_LEFT,-1,20,LIGHT)
+	ui.draw_string(ui.face,p+Vector2(433,128),"Fur & scarf",HORIZONTAL_ALIGNMENT_LEFT,-1,20,LIGHT)
 	ui._text(p+Vector2(723,121),tone[0],20,accent)
 	for i in range(5):
 		var mid: Vector2 = buttons["color"+str(i)].get_center()
@@ -173,7 +179,7 @@ func draw_panel() -> void:
 			var selected: bool = (book.sensitivity if j==0 else book.zoom)==i
 			var tab: Rect2 = buttons[("speed" if j==0 else "zoom")+str(i)]
 			var label: String = ["Slow","Normal","Fast"][i] if j==0 else ["Close","Normal","Far"][i]
-			ui._board(tab,Color("285269") if selected else DIM,ui.MINT if selected else Color.TRANSPARENT,14,2)
-			ui._text(tab.get_center(),label,18,ui.MINT if selected else ui.ICE)
-	ui._board(buttons.done,ui.MINT,Color.TRANSPARENT,16,0)
+			ui._board(tab,Color("285269") if selected else DIM,Color("86f0c8") if selected else Color.TRANSPARENT,14,2)
+			ui._text(tab.get_center(),label,18,Color("86f0c8") if selected else ui.ICE)
+	ui._board(buttons.done,Color("86f0c8"),Color.TRANSPARENT,16,0)
 	ui._text(buttons.done.get_center(),"Done",23,PANEL)

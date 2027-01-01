@@ -1,7 +1,7 @@
 extends Node
 
 const S = preload("res://world/shapes.gd")
-const G = preload("res://mining/gems.gd")
+const Deposit = preload("res://mining/deposit.gd")
 const Art = preload("res://islands/art.gd")
 const Layout = preload("res://islands/layout.gd")
 const NONE := Vector3i(1000,0,1000)
@@ -22,6 +22,9 @@ var work := 0.0
 var progress := 0.0
 var rest := 0.0
 var ring: Node3D
+var timer_point := Vector3.ZERO
+var timer_text := ""
+var timer_distance := 0.0
 
 func setup(world) -> void:
 	game = world
@@ -29,8 +32,7 @@ func setup(world) -> void:
 	for c in pack.trees:
 		_tree(c)
 	for c in pack.rocks:
-		grove[c] = S.joint(game.home,Vector3(c),"Boulder")
-		Art.rock(grove[c])
+		_boulder(c,true)
 	for c in VEINS:
 		if not pack.quarry_timers.has(str(c)):
 			_vein(c)
@@ -45,15 +47,24 @@ func _tree(c: Vector3i) -> void:
 	var root := S.joint(game.home,Vector3(c),"Cedar")
 	grove[c] = root
 	if pack.trees[c]==0:
-		Art.tree(root,posmod(c.x+c.z,3))
+		if pack.cherries.has(c):
+			Art.cherry(root,pack.cherries[c]==0)
+		else:
+			Art.tree(root,posmod(c.x+c.z,3))
 	else:
 		S.tube(root,Vector3.UP*0.28,Vector3(0.13,0.56,0.13),Art.BARK)
 		for i in range(3):
 			var width := 0.86-0.18*i
-			S.shape(root,"pine",Vector3.UP*(0.52+i*0.22),Vector3(width,0.55,width),["369164","56cb75","acf376"][i])
+			var tint: String = ["369164","56cb75","acf376"][i]
+			if pack.cherries.has(c):
+				tint = ["cf5981","ff94bf","ffd2cd"][i]
+			S.shape(root,"pine",Vector3.UP*(0.52+i*0.22),Vector3(width,0.55,width),tint)
 		S.batch(root)
+		root.scale = Vector3.ONE*(1.0-pack.trees[c]/Layout.SAPLING_TIME*0.65)
 
-func plant(c: Vector3i) -> void:
+func plant(c: Vector3i,id: String) -> void:
+	if id=="cherry_pit":
+		pack.cherries[c] = 0.0
 	pack.trees[c] = Layout.SAPLING_TIME
 	_tree(c)
 
@@ -61,25 +72,51 @@ func uproot(c: Vector3i) -> void:
 	grove[c].queue_free()
 	grove.erase(c)
 	pack.trees.erase(c)
+	pack.cherries.erase(c)
 	pack.rocks.erase(c)
 
+func _boulder(c: Vector3i,home: bool) -> void:
+	var area: Node3D = game.home if home else game.village
+	var sources := grove if home else quarry
+	if sources.has(c):
+		sources[c].queue_free()
+	var hp: int = clampi(pack.damage.get(str(c),3),1,3)
+	sources[c] = S.joint(area,Vector3(c),"Boulder")
+	Art.rock(sources[c],3-hp)
+
 func _vein(c: Vector3i) -> void:
-	var root := S.joint(game.village,Vector3(c),"Deposit")
-	quarry[c] = root
-	Art.rock(root)
 	var index: int = pack.MINERALS.find(VEINS[c])
-	if index>=0:
-		for i in range(5):
-			var d := Vector3.FORWARD.rotated(Vector3.UP,i*TAU/5)
-			G.crystal(root,index,d*0.46+Vector3.UP*0.68,1.05+0.28*sin(i*2.1),0.55,Vector3(d.z*27,0,-d.x*27))
-		G.crystal(root,index,Vector3.UP*0.91,1.24,0.79)
-		G.halo(root,Vector3.UP*1.3,3.1,pack.ORES[index][5],0.45)
-		S.batch(root)
+	if index<0:
+		_boulder(c,false)
+		return
+	var deposit := Deposit.new()
+	game.village.add_child(deposit)
+	deposit.position = Vector3(c)
+	deposit.build(index,0.37*c.x)
+	var hp: int = pack.damage.get(str(c),deposit.maximum)
+	if hp>0 and hp<deposit.maximum:
+		deposit.restore([index,hp,0.0])
+	quarry[c] = deposit
+
+func _pick_cherries(c: Vector3i) -> void:
+	pack.adjust("cherry",3)
+	pack.cherries[c] = Layout.FRUIT_TIME
+	grove[c].queue_free()
+	_tree(c)
+	game.chimes.cue("ore")
+	game.ui.popup(ring.position+Vector3.UP*1.6,"+3 Cherries   •   More in 60s",Color("ffd3da"))
+	game._save()
 
 func grow(dt: float) -> void:
 	var foot: Vector3 = game.home.to_local(game.pilot.position)
 	for c in pack.trees:
 		if pack.trees[c]<=0:
+			if pack.cherries.get(c,0)>0:
+				pack.cherries[c] = maxf(0,pack.cherries[c]-dt)
+				game.dirty = true
+				if pack.cherries[c]==0:
+					grove[c].queue_free()
+					_tree(c)
 			continue
 		pack.trees[c] = maxf(0.01,pack.trees[c]-dt)
 		game.dirty = true
@@ -108,7 +145,20 @@ func cancel() -> void:
 	progress = 0.0
 	work = 0.0
 
+func _timer(foot: Vector3,c: Vector3i,seconds: float,label: String) -> void:
+	var d := foot.distance_to(Vector3(c))
+	if seconds<=0 or d>=timer_distance:
+		return
+	timer_distance = d
+	var area: Node3D = game.home if game.zone==game.HOME else game.village
+	timer_point = area.to_global(Vector3(c)+Vector3.UP*1.42)
+	var t := ceili(seconds)
+	var countdown := "%d:%02d"%[floori(t/60.0),t%60] if t>=60 else "%ds"%t
+	timer_text = label+"   "+("Step clear" if seconds<=0.01 else countdown)
+
 func _nearby() -> void:
+	timer_text = ""
+	timer_distance = 4.25
 	focus = NONE
 	kind = ""
 	var home: bool = game.zone==game.HOME
@@ -118,24 +168,36 @@ func _nearby() -> void:
 	var sources := grove if home else quarry
 	for c in sources:
 		if home and pack.trees.get(c,0)>0:
+			_timer(foot,c,pack.trees[c],"Cherry tree" if pack.cherries.has(c) else "Cedar")
+			continue
+		if home and pack.cherries.get(c,0)>0:
+			_timer(foot,c,pack.cherries[c],"Cherries")
 			continue
 		var dist := foot.distance_to(Vector3(c))
 		if dist<best:
 			best = dist
 			focus = c
 			kind = ("log" if pack.trees.has(c) else "stone") if home else VEINS[c]
+			if home and pack.cherries.has(c):
+				kind = "cherry"
 	if home:
 		for c in pack.crops:
-			if pack.crops[c]==0 and foot.distance_to(Vector3(c))<best:
+			if pack.crops[c].left>0:
+				_timer(foot,c,pack.crops[c].left,pack.title(Layout.PRODUCE[pack.crops[c].id]))
+			elif foot.distance_to(Vector3(c))<best:
 				best = foot.distance_to(Vector3(c))
 				focus = c
-				kind = "wheat"
-	action = "Gather" if home else "Trade"
+				kind = Layout.PRODUCE[pack.crops[c].id]
+	else:
+		for c in VEINS:
+			if pack.quarry_timers.has(str(c)):
+				_timer(foot,c,pack.quarry_timers[str(c)],pack.title(VEINS[c]))
+	action = "Gather" if home else game.village.prompt()
 	ring.visible = focus!=NONE
 	if ring.visible:
-		action = "Harvest" if kind=="wheat" else ("Chop" if kind=="log" else "Mine")
+		action = "Harvest" if home and (pack.crops.has(focus) or kind=="cherry") else ("Chop" if kind=="log" else "Mine")
 		ring.position = area.to_global(Vector3(focus))
-		ring.scale = Vector3.ONE*(0.65 if kind=="wheat" else 1.0)
+		ring.scale = Vector3.ONE*(0.65 if action=="Harvest" else 1.0)
 		ring.rotation.y = game.ui.time*0.65
 
 func _begin() -> void:
@@ -153,6 +215,9 @@ func _begin() -> void:
 		S.box(rig.tool,Vector3(0,-0.27,-0.71),Vector3(0.10,0.17,0.38),"dae7ff",Vector3(-9,0,0))
 
 func advance(dt: float) -> void:
+	for c in quarry:
+		if VEINS[c]!="stone" and quarry[c].flash.visible:
+			quarry[c].advance(dt,10.0)
 	var ui = game.ui
 	var pilot = game.pilot
 	rest = maxf(0,rest-dt)
@@ -169,13 +234,19 @@ func advance(dt: float) -> void:
 	if tap and action=="Trade":
 		ui.open_trade()
 		return
+	if tap and action=="Talk":
+		game.village.talk()
+		return
 	if tap and action=="Gather":
-		ui.message("Stand close to a cedar, boulder or ripe wheat")
+		ui.message(timer_text if timer_text!="" else "Stand close to a tree, boulder or ripe crop")
 	if focus==NONE or rest>0:
 		return
-	if kind=="wheat":
+	if action=="Harvest":
 		if tap:
-			game.home.harvest(focus)
+			if kind=="cherry":
+				_pick_cherries(focus)
+			else:
+				game.home.harvest(focus)
 			rest = 0.32
 		return
 	if not held or ui.jump or not pilot.is_on_floor() or ui.movement().length()>0.1:
@@ -187,23 +258,54 @@ func advance(dt: float) -> void:
 		return
 	if target==NONE:
 		_begin()
-	var hits := 3 if kind=="log" else (5 if kind in ["ruby","sunstone"] else 4)
 	var previous := work
-	work += dt/([0.66,0.52,0.41][pack.tool] as float)
+	work += dt/float([0.66,0.52,0.41][pack.tool])
 	pilot.rig.swing_phase = fmod(work,1.0)
-	progress = minf(1.0,work/(hits-0.44))
-	if floori(previous+0.44)<floori(work+0.44):
+	var hit := floori(previous+0.44)<floori(work+0.44)
+	if hit:
 		game.chimes.cue("pick")
-		game._burst(ring.position+Vector3.UP*0.78,Color("e39650" if kind=="log" else "bad6ed"),7)
-	if progress>=1.0:
+		var toward: Vector3 = (pilot.position-ring.position).normalized()
+		game.chip_burst(ring.position+toward*0.58+Vector3.UP*0.84,kind,toward)
+	if kind=="log":
+		progress = minf(1.0,work/2.56)
+		if progress>=1.0:
+			_finish()
+		return
+	# Each tool impact removes at most one layer. Releasing the button
+	# cancels the swing, but leaves damage on the individual deposit.
+	var key := str(target)
+	var hp: int
+	var maximum: int
+	if kind=="stone":
+		maximum = 3
+		hp = clampi(pack.damage.get(key,maximum),1,maximum)
+		if hit:
+			hp -= 1
+	else:
+		var vein = quarry[target]
+		if hit:
+			vein.strike(1+pack.tool)
+		hp = vein.health
+		maximum = vein.maximum
+	progress = 1.0-float(hp)/maximum
+	if not hit:
+		return
+	if hp==0:
+		pack.damage.erase(key)
 		_finish()
+	else:
+		pack.damage[key] = hp
+		if kind=="stone":
+			_boulder(target,game.zone==game.HOME)
+		game.dirty = true
 
 func _finish() -> void:
 	var label := ""
 	if kind=="log":
 		pack.adjust("log",3)
-		pack.adjust("sapling",1)
-		label = "+3 Logs   +1 Sapling"
+		var n: int = pack.sapling_count(randi_range(0,99))
+		pack.adjust("sapling",n)
+		label = "+3 Logs   +%d Sapling"%n+("s" if n==2 else "")
 	elif kind=="stone":
 		pack.adjust("stone",3)
 		label = "+3 Stone"

@@ -51,7 +51,8 @@ func build(target: int) -> void:
 	mat.set_shader_parameter("tint",Color(ink))
 	surface.material_override = mat
 	add_child(surface)
-	var label := M.signboard(self,Vector3(0,4.17,0),NAMES[target],0.41,"fffce1")
+	var label := M.signboard(self,Vector3(0,4.17,0),NAMES[target],0.5,"fffce1")
+	label.font = preload("res://interface/fredoka/Fredoka.ttf")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 18
 	label.outline_modulate = Color("1b2942")

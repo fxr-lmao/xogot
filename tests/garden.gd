@@ -23,6 +23,28 @@ func check(ok: bool,label: String) -> void:
 		push_error(label)
 		failed += 1
 
+# Verify the visual floor separately from the physics raycasts. Every
+# horizontal triangle must point up, with exactly 1 m² per occupied cell.
+func surface_cells(parent: Node3D) -> Dictionary:
+	var points: PackedVector3Array = parent.get_node("Ground").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var areas := {}
+	for i in range(0,points.size(),3):
+		var a := points[i]
+		var b := points[i+1]
+		var c := points[i+2]
+		if a.y!=0 or b.y!=0 or c.y!=0:
+			continue
+		var cell := Vector3i(((a+b+c)/3.0).round())
+		var area := (c-a).cross(b-a).y*0.5
+		if area<=0.0:
+			return {}
+		areas[cell] = areas.get(cell,0.0)+area
+	return areas
+
+func single_floor(parent: Node3D,expected: int) -> bool:
+	var areas := surface_cells(parent)
+	return areas.size()==expected and areas.values().all(func(v): return is_equal_approx(v,1.0))
+
 func frames(n: int) -> void:
 	for i in range(n):
 		await physics_frame
@@ -39,7 +61,11 @@ func tap(at: Vector2) -> void:
 	touch(at,false)
 
 func panel(key) -> void:
-	tap(ui.panels.regions(ui.guide_open)[key].get_center())
+	var buttons: Dictionary = ui.panels.regions(ui.guide_open)
+	if not buttons.has(key):
+		check(false,"no control for "+str(key))
+		return
+	tap(buttons[key].get_center())
 
 func start() -> void:
 	game = World.instantiate()
@@ -58,7 +84,7 @@ func move_to(pos: Vector3) -> void:
 	await frames(7)
 
 func select(id: String) -> void:
-	tap(ui.bar_rect(Pack.BAR.find(id)).get_center())
+	tap(ui.bar_rect(inv.bar.find(id)).get_center())
 	await frames(3)
 
 func square(c: Vector3i) -> Vector2:
@@ -75,21 +101,38 @@ func check_restore() -> void:
 		[3,1,4,"fake"],[3,1,4.5,"brick"],[0,1,5,"brick"],[0,1,-22,"turf"],null]
 	var restored := Layout.restore_blocks(rows,{})
 	check(restored.size()==3 and restored.get(Vector3i(12,1,0))=="lamp","load resolves supports in any order and rejects unsafe blocks")
-	var crops := Layout.restore_crops([[12,0,0,0],[4,0,2,9],[0,0,5,1],[4,0,3,-1]],restored,{})
-	check(crops.size()==1 and crops[Vector3i(4,0,2)]==9,"only supported crops with valid timers restore")
+	var crops := Layout.restore_crops([[12,0,0,0],[4,0,2,{"id":"seed","left":9}],[0,0,5,{"id":"seed","left":1}],[4,0,3,{"id":"potato_seed","left":-1}]],restored,{})
+	check(crops.size()==1 and crops[Vector3i(4,0,2)].left==9,"only supported crops with valid timers restore")
 	var wallet := Economy.new()
 	var count: int = copy.amount("seed")
 	check(not copy.trade("seed",wallet,true,1) and copy.amount("seed")==count,"the market refuses purchases without money")
 	check(not copy.deliver(wallet) and wallet.cash==0 and copy.jobs==0,"orders require their ingredients")
 	check(not copy.trade("pick",wallet,false,1) and copy.amount("pick")==1,"permanent tools cannot be sold")
 
-	var older := original.pack()
-	older.garden.erase("trees")
-	older.garden.erase("rocks")
-	older.garden.cooldowns = {"-5/3":12,"5/1":6}
-	var migrated := Pack.new()
-	migrated.restore(older)
-	check(not migrated.trees.has(Layout.TREES[0]) and not migrated.rocks.has(Layout.ROCKS[0]),"old depleted resources stay gone")
+	var seeds := [0,0,0]
+	var wood := [0,0,0]
+	for i in range(100):
+		seeds[Pack.seed_count(i)] += 1
+		wood[Pack.sapling_count(i)] += 1
+	check(seeds==[5,65,30],"every seed drop outcome has the specified probability")
+	check(wood==[0,90,10],"at least one sapling and a 10 percent chance of two")
+	check(Layout.SAPLING_TIME==180.0,"trees take three minutes")
+	check(Pack.BUY.cherry_pit>Pack.BUY.potato_seed and Pack.BUY.cherry_pit>Pack.BUY.carrot_seed,"fruit trees carry a premium")
+
+func shop(which: String) -> void:
+	var stall: Vector3 = game.village.SHOPS[which].at
+	await move_to(game.village.to_global(stall+Vector3.BACK*2.0))
+	check(game.gathering.action=="Trade" and game.village.vendor()==which,"trade available at "+which)
+	tap(ui.centers.strike)
+	await frames(3)
+	check(ui.bag_open and ui.panels.store==which,"counter opens "+which)
+
+func choose(id: String) -> void:
+	tap(ui.centers.bag)
+	panel("item_"+id)
+	panel("use")
+	await frames(3)
+	check(inv.selected==id and home.building,"equip "+id+" from inventory")
 
 func hold(n: int) -> void:
 	touch(ui.centers.strike,true)
@@ -121,27 +164,45 @@ func run() -> void:
 	check_restore()
 	root.size = Vector2i(1152,768)
 	path = "user://garden-%d-%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
-	var prior := Economy.new()
-	prior.cash = 500
-	prior.buy(0)
-	prior.bag.collect(2)
-	prior.bag.collect(3)
-	prior.bosses = 1
-	prior.store(path)
 	await start()
-	check(book.bought.has("starter") and book.bosses==1 and inv.amount("ruby")==1 and inv.amount("sunstone")==1,"legacy crystals, guardian reward, factory and coins migrate")
+	check(book.cash==0 and inv.mined==0 and inv.tool==0 and inv.jobs==0 and inv.builds.is_empty(),"new season starts with zero coins and a steel pick")
+	check(inv.crops.size()==3 and inv.crops.values().all(func(c): return c.left==0 and c.id=="seed"),"three mature wheat beds at spawn")
+	check(inv.trees.size()==1 and inv.trees[Layout.TREES[0]]==0,"one mature starter tree")
 	check(game.zone==game.HOME and home.visible and not game.village.visible and inv is Pack,"new scene starts at home with stacked inventory")
 	check(not game.has_node("Production") and not game.has_node("Island") and not game.get("mine") and game.portals.size()==2,"no Skypark, cavern or alternate portal")
 	check(game.gathering.action=="Harvest" and game.pilot.camera.current,"ripe wheat and a usable camera on arrival")
+	var market_tiles := 0
+	for z in range(-26,20):
+		market_tiles += 2*mini(30,42-absi(z+4))+1
+	check(single_floor(game.village.get_node("Terraces"),market_tiles),"one top surface across grass, paving and the quarry")
+	check(single_floor(home.get_node("Lantern Rock"),77),"one continuous floor on the portal islet")
+	check(single_floor(home.rows[1],21),"garden path and grass meet on a single plane")
+	tap(ui.centers.pilot)
+	check(ui.locker.active and ui.locker.model.suit.sprout and game.pilot.rig.suit.brush,"outfit opens the animated fox preview")
+	tap(ui.locker.regions().hit.get_center())
+	check(ui.show_hitbox,"hitbox overlay is available in the outfit panel")
+	tap(ui.locker.regions().hit.get_center())
+	tap(ui.locker.regions().done.get_center())
 	var gate_label: Vector2 = game.pilot.camera.unproject_position(game.portals[0].global_position+Vector3.UP*4.17)
 	check(gate_label.y>108 and gate_label.y<ui.size.y-150,"portal label in view at landscape spawn")
+	tap(ui.centers.view)
+	await frames(4)
+	check(home.building and home.border.visible,"default build crosshair selects a square within reach")
+	tap(ui.centers.view)
+	await frames(4)
 	tap(ui.centers.travel)
 	await frames(4)
 	check(ui.guide_open and ui.panels.regions(true).size()==1,"field guide cannot teleport around the bridge")
 	panel("close")
 	tap(ui.centers.strike)
 	await frames(25)
-	check(inv.amount("wheat")==1 and inv.amount("seed")==8 and inv.crops.size()==2,"one harvest adds wheat and two seeds")
+	check(inv.amount("wheat")==1 and inv.amount("seed") in [0,1,2] and inv.crops.size()==2,"harvest pays one wheat and a rolled seed count")
+	await move_to(Vector3(2.5,0,3))
+	for i in range(2):
+		tap(ui.centers.strike)
+		await frames(22)
+	check(inv.amount("wheat")==3 and inv.crops.is_empty(),"all starter wheat can be picked immediately")
+	inv.adjust("seed",8-inv.amount("seed"))
 	await move_to(Vector3(-4,0,3))
 	tap(ui.centers.strike)
 	await frames(4)
@@ -153,7 +214,7 @@ func run() -> void:
 	await frames(14)
 	check(game.gathering.progress==0 and game.pilot.rig.equipped<0,"releasing cancels chopping")
 	await hold(117)
-	check(inv.amount("log")==3 and inv.amount("sapling")==2 and not inv.trees.has(Layout.TREES[0]),"felled cedar drops logs and a sapling")
+	check(inv.amount("log")==3 and inv.amount("sapling") in [1,2] and not inv.trees.has(Layout.TREES[0]),"felled cedar drops logs and a sapling")
 	tap(ui.centers.bag)
 	await frames(4)
 	check(ui.bag_open and ui.panels.page=="Items" and not ui.panels.regions(false).has("market"),"inventory has no travel shortcut")
@@ -209,6 +270,7 @@ func run() -> void:
 	var hole := Vector3i(1,0,1)
 	tap(square(hole))
 	await frames(3)
+	check(single_floor(home.rows[1],20) and not surface_cells(home.rows[1]).has(Vector3i(1,0,0)),"digging removes the matching square from the visual floor")
 	check(inv.holes.has(hole) and inv.amount("turf")==11 and not floor_at(hole),"breaking original turf opens a real hole")
 	tap(square(hole))
 	await frames(4)
@@ -222,22 +284,30 @@ func run() -> void:
 	await select("turf")
 	tap(square(hole))
 	await frames(4)
+	check(single_floor(home.rows[1],21),"repair restores one surface to the visual floor")
 	check(not inv.holes.has(hole) and inv.amount("turf")==10 and floor_at(hole),"a grass block repairs the hole and collision")
 	await select("remove")
 	tap(square(hole))
 	await frames(4)
+	var saplings: int = inv.amount("sapling")
 	await select("sapling")
 	var planting := Vector3i(-2,0,0)
 	tap(square(planting))
 	await frames(4)
-	check(inv.trees.get(planting,0)>30 and inv.amount("sapling")==1,"planting a sapling starts a growth timer")
+	check(inv.trees.get(planting,0)>179 and inv.amount("sapling")==saplings-1,"planting a sapling starts a growth timer")
 	tap(square(planting))
 	await frames(3)
-	check(inv.amount("sapling")==1,"occupied grass refuses a second sapling")
+	check(inv.amount("sapling")==saplings-1,"occupied grass refuses a second sapling")
 	await select("hand")
 	await move_to(Vector3(4,0,1))
-	await hold(65)
+	await hold(25)
+	check(game.get_node_or_null("Chip")!=null and inv.damage.get(str(Layout.ROCKS[0]))==2,"a strike ejects chips and removes one rock layer")
 	check(inv.amount("stone")==0 and inv.rocks.has(Layout.ROCKS[0]),"a partial swing sequence gives no stone")
+	game._save()
+	game.free()
+	await start()
+	await move_to(Vector3(4,0,1))
+	check(inv.damage.get(str(Layout.ROCKS[0]))==2,"rock damage persists across sessions")
 	await hold(160)
 	check(inv.amount("stone")==3 and not inv.rocks.has(Layout.ROCKS[0]),"holding Mine breaks a home boulder")
 	await move_to(Vector3(0,0,-7))
@@ -273,37 +343,95 @@ func run() -> void:
 	check(game.pilot.position.z< -18 and game.pilot.is_on_floor(),"walk across the entire bridge under normal physics")
 	await crossing(game.MARKET)
 	check(game.pilot.position.distance_to(game.village.position)>3.9,"arrival is on the market path")
+	check(game.gathering.action=="" and game.village.vendor()=="","no Trade action on arrival")
 	tap(ui.centers.view)
-	await frames(4)
-	check(ui.bag_open and ui.panels.page=="Orders","market centre opens the courier's order")
-	inv.adjust("wheat",3)
-	var cash: int = book.cash
-	panel("deliver")
-	check(inv.jobs==1 and book.cash==cash+95,"delivery consumes wheat and pays the posted price")
-	panel("Items")
-	panel("item_seed")
+	ui._activate("view")
+	tap(ui.centers.strike)
+	await frames(2)
+	check(not ui.bag_open,"V and touch cannot open shops outside a stall")
+	game.inventory_action("deliver","")
+	check(book.cash==0 and inv.jobs==0,"remote delivery is rejected")
+	tap(ui.centers.bag)
+	check(not ui.panels.regions(false).has("buy") and not ui.panels.regions(false).has("sell"),"market inventory hides remote transactions")
+	panel("close")
+	tap(ui.centers.travel)
 	await frames(3)
+	check(ui.guide_open and ui.panels.regions(true).size()==1,"Kite map shows locations without enabling teleport")
+	panel("close")
+	var courier = game.village.locals[0].node
+	var before: Vector3 = courier.position
+	await frames(32)
+	check(courier.position.distance_to(before)>0.25,"couriers walk their routes")
+	await move_to(courier.global_position+Vector3.RIGHT)
+	before = courier.position
+	await frames(12)
+	tap(ui.centers.strike)
+	await frames(3)
+	check(game.gathering.action=="Talk" and ui.toast.contains("Tilly") and courier.position==before,"courier stops and gives a contextual tip")
+	await shop("orders")
+	panel("deliver")
+	check(inv.jobs==1 and book.cash==95,"Pip accepts three starter wheat")
+	panel("close")
+	await shop("seeds")
 	var seeds: int = inv.amount("seed")
+	panel("item_seed")
 	panel("buy")
-	check(inv.amount("seed")==seeds+1 and book.cash==cash+91,"buying seed updates the same wallet")
+	check(inv.amount("seed")==seeds+1 and book.cash==91,"buying wheat seed updates the same wallet")
+	for id in ["carrot_seed","potato_seed"]:
+		panel("item_"+id)
+		panel("buy")
+		check(inv.amount(id)==1,"Fern sells "+id)
+	game.inventory_action("buy","sapling")
+	check(inv.amount("sapling")==saplings-1,"a seed stall cannot sell another vendor’s stock")
+	panel("close")
+	await shop("exchange")
+	panel("item_seed")
 	panel("sell")
-	check(inv.amount("seed")==seeds and book.cash==cash+93,"selling one keeps the rest of the stack")
+	check(inv.amount("seed")==seeds and book.cash==61,"selling one keeps the rest of the stack")
 	panel("close")
 	await move_to(game.village.to_global(Vector3(12,0,0.35)))
 	check(game.pilot.is_on_floor() and game.gathering.kind=="stone","walkable main island quarry has stone")
 	await hold(155)
 	check(inv.amount("stone")==6 and inv.quarry_timers.size()==1,"quarry stone is on a renewable timer")
 	await move_to(game.village.to_global(Vector3(14,0,1.7)))
-	await hold(160)
-	check(inv.amount("aqua")==1,"quarry crystals feed the inventory")
+	var vein = game.gathering.quarry[Vector3i(14,0,3)]
+	await hold(25)
+	check(vein.stage==1 and vein.cracks[0].visible and not vein.chunks[0].visible,"first mining stage exposes a crack")
+	await hold(25)
+	check(vein.stage==2 and vein.hull.radius<0.6,"second mining stage shrinks the collision shape")
+	await hold(25)
+	check(inv.amount("aqua")==1,"final mining stage pays one crystal")
+	await frames(22)
 	await move_to(game.village.to_global(Vector3(15,0,-1.7)))
-	await hold(160)
+	await hold(245)
 	check(inv.amount("amethyst")==1,"the quarry supplies crafting amethyst")
-	tap(ui.centers.bag)
-	panel("Tools")
-	await frames(2)
+	await move_to(game.village.to_global(Vector3(20,0,-1.6)))
+	await hold(245)
+	await move_to(game.village.to_global(Vector3(22,0,1.7)))
+	await hold(365)
+	check(inv.amount("ruby")==1 and inv.amount("sunstone")==1,"deeper mineral layers reward rare crystals")
+	await shop("exchange")
+	for id in ["sunstone","ruby"]:
+		panel("item_"+id)
+		panel("all")
+	panel("close")
+	await shop("nursery")
+	panel("item_sapling")
+	panel("buy")
+	check(inv.amount("sapling")==saplings,"Bloom sells cedar saplings")
+	panel("item_cherry_pit")
+	panel("buy")
+	check(inv.amount("cherry_pit")==1,"nursery sells a reusable cherry tree")
+	panel("close")
+	await shop("supplies")
+	check(ui.panels.regions(false).has("item_log"),"supply store has building materials")
+	panel("close")
+	await shop("forge")
 	panel("pick")
-	check(inv.tool==1,"the Tools panel upgrades the pick without freight")
+	check(inv.tool==0,"unaffordable upgrades cannot spend coins")
+	book.cash += 150
+	panel("pick")
+	check(inv.tool==1,"Sky Forge upgrades the pick after four crystals")
 	panel("Craft")
 	panel("recipe_lamp")
 	panel("craft")
@@ -325,24 +453,65 @@ func run() -> void:
 	await frames(4)
 	check(home.rotors.has(windmill) and inv.amount("mill")==0,"place a working mill from the hotbar")
 	await select("hand")
+	await move_to(Vector3(0,0,4))
+	var orchard := Vector3i(3,0,2)
+	var carrot := Vector3i(3,0,1)
+	var potato := Vector3i(2,0,1)
+	await choose("carrot_seed")
+	tap(square(carrot))
+	await frames(3)
+	await choose("potato_seed")
+	tap(square(potato))
+	await frames(3)
+	await choose("cherry_pit")
+	tap(square(orchard))
+	await frames(3)
+	check(inv.cherries.has(orchard) and inv.crops.has(carrot) and inv.crops.has(potato),"all purchased varieties plant on grass")
+	await select("hand")
 	game._save()
 	var old_blocks: Dictionary = inv.builds.duplicate()
-	var left: float = inv.crops[plot]
+	var left: float = inv.crops[plot].left
 	var old_items: Dictionary = inv.supplies.duplicate()
 	var tree_time: float = inv.trees.get(planting,-1)
 	game.free()
 	await start()
 	check(inv.builds==old_blocks and home.rotors.has(windmill),"reload reconstructs bridge, blocks and moving sails")
 	check(inv.holes.has(hole) and not floor_at(hole),"missing ground stays missing after reload")
-	check(inv.jobs==1 and inv.supplies==old_items and absf(inv.crops.get(plot,-2)-left)<0.5,"inventory, crop growth and order progress survive reload")
+	check(inv.jobs==1 and inv.supplies==old_items and absf(inv.crops[plot].left-left)<0.5,"inventory, crop growth and order progress survive reload")
 	check(absf(inv.trees.get(planting,-1)-tree_time)<0.5,"sapling timer survives reload")
 	check(not inv.trees.has(Layout.TREES[0]) and not inv.rocks.has(Layout.ROCKS[0]),"home resources stay depleted after reload")
 	check(not inv.quarry_timers.is_empty(),"quarry cooldowns survive reload")
-	await frames(39*60)
+	check(inv.bar[1]=="potato_seed" and inv.bar[8]=="cherry_pit" and inv.tool==1,"seed slots and the earned pick survive a new session")
+	check(book.cash>0 and inv.cherries.has(orchard) and inv.trees.get(orchard,0)>170,"money and planted fruit trees persist")
+	home._tend(56.0)
+	await frames(3)
+	check(inv.trees[planting]>0,"a cedar takes more than a minute to mature")
+	for cell in [potato,carrot]:
+		await move_to(Vector3(cell))
+		tap(ui.centers.strike)
+		await frames(24)
+	check(inv.amount("potato")==1 and inv.amount("carrot")==1,"root crops yield the right produce")
+	await move_to(Vector3(0,0,5))
+	home._tend(126.0)
+	await frames(4)
+	await move_to(Vector3(3,0,3.4))
+	tap(ui.centers.strike)
+	await frames(22)
+	check(game.gathering.timer_text.contains("Cherries"),"nearby fruit shows its next harvest countdown")
+	check(inv.amount("cherry")==3 and inv.cherries.get(orchard,0)>58 and inv.trees.has(orchard),"picking fruit leaves the tree standing")
+	game._save()
+	game.free()
+	await start()
+	check(inv.cherries.get(orchard,0)>57 and inv.amount("cherry")==3,"fruit replenishment timer and harvest survive reload")
+	home._tend(61.0)
+	await move_to(Vector3(3,0,3.4))
+	tap(ui.centers.strike)
+	await frames(22)
+	check(inv.amount("cherry")==6 and inv.amount("cherry_pit")==0,"second harvest costs no seed")
 	check(not inv.trees.has(Layout.TREES[0]) and not inv.rocks.has(Layout.ROCKS[0]),"no automatic home resource respawn")
 	check(inv.trees.get(planting,-1)==0 and game.gathering.grove.has(planting),"only the planted sapling becomes a cedar")
 	check(inv.quarry_timers.is_empty() and game.gathering.quarry.size()==6,"public quarry refills")
-	check(inv.amount("wheat")>=2 and inv.crops.get(plot,-1)>0,"mills harvest and replant")
+	check(inv.amount("wheat")>=2 and inv.crops.has(plot) and inv.crops[plot].left>0,"mills harvest and replant")
 	check(book.sold==0,"the retired factory never runs in the background")
 	game.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
