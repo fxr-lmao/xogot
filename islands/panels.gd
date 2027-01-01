@@ -15,7 +15,8 @@ const GREEN := Color("84efc8")
 const ORANGE := Color("ffce60")
 var store := ""
 var page := "Items"
-var item := "seed"
+var item := "axe"
+var confirming := false
 var recipe := "plank"
 var ui
 var game
@@ -34,8 +35,15 @@ func _stock() -> Array:
 		return game.village.SHOPS[store].stock
 	return []
 
+func _items_shown() -> Array:
+	var stock := _stock()
+	return pack.owned() if stock.is_empty() else stock
+
 func regions(guide: bool) -> Dictionary:
 	var p := frame().position
+	if confirming:
+		return {"cancel":Rect2(p+Vector2(216,365),Vector2(222,60)),
+			"reset_now":Rect2(p+Vector2(470,365),Vector2(222,60))}
 	var buttons := {"close":Rect2(p+Vector2(831,12),Vector2(68,62))}
 	if guide:
 		return buttons
@@ -43,15 +51,18 @@ func regions(guide: bool) -> Dictionary:
 		buttons[PAGES[i]] = Rect2(p+Vector2(32+214*i,88),Vector2(202,51))
 	match page:
 		"Items":
-			var stock := _stock()
-			if stock.is_empty():
-				for i in range(Pack.ITEMS.size()):
-					buttons["item_"+Pack.ITEMS[i]] = Rect2(p+Vector2(32+i%5*100,161+floori(i/5.0)*83),Vector2(94,77))
-			else:
-				for i in range(stock.size()):
-					buttons["item_"+stock[i]] = Rect2(p+Vector2(32,161+i*139),Vector2(490,128))
+			var items := _items_shown()
+			if not items.has(item):
+				item = items[0]
+			var shop := not _stock().is_empty()
+			var step := 69 if items.size()>25 else 83
+			for i in range(items.size()):
+				var tile := Rect2(p+Vector2(32+i%5*100,161+floori(i/5.0)*step),Vector2(94,step-6))
+				if shop:
+					tile = Rect2(p+Vector2(32,161+i*83),Vector2(490,77))
+				buttons["item_"+items[i]] = tile
 			if (game.zone==game.HOME and Pack.selectable(item)) or item=="pick" or item in Pack.MINERALS or item in ["log","stone"]:
-				buttons.use = Rect2(p+Vector2(566,375),Vector2(292,49))
+				buttons.use = Rect2(p+Vector2(566,386),Vector2(292,49))
 			if game.village.allows("buy",item):
 				buttons.buy = Rect2(p+Vector2(566,438),Vector2(292,52))
 			if game.village.allows("sell",item):
@@ -59,11 +70,17 @@ func regions(guide: bool) -> Dictionary:
 				buttons.all = Rect2(p+Vector2(717,502),Vector2(141,55))
 		"Craft":
 			for i in range(Pack.CRAFT.size()):
-				buttons["recipe_"+Pack.CRAFT[i]] = Rect2(p+Vector2(32,161+85*i),Vector2(344,76))
-			buttons.craft = Rect2(p+Vector2(422,497),Vector2(423,62))
+				buttons["recipe_"+Pack.CRAFT[i]] = Rect2(p+Vector2(32,161+51*i),Vector2(344,46))
+			buttons.station = Rect2(p+Vector2(32,523),Vector2(344,54))
+			if recipe=="station":
+				if pack.tier<Pack.STATIONS.size() and pack.upgrade_left<=0:
+					buttons.upgrade_table = Rect2(p+Vector2(422,505),Vector2(423,54))
+			else:
+				buttons.craft = Rect2(p+Vector2(422,505),Vector2(423,54))
 		"Tools":
-			if game.village.allows("pick"):
-				buttons.pick = Rect2(p+Vector2(482,264),Vector2(396,171))
+			if game.village.allows("pick") and pack.amount("pick")>0:
+				buttons.pick = Rect2(p+Vector2(482,251),Vector2(396,158))
+			buttons.reset_save = Rect2(p+Vector2(537,505),Vector2(290,49))
 		"Orders":
 			if game.village.allows("deliver"):
 				buttons.deliver = Rect2(p+Vector2(485,479),Vector2(358,68))
@@ -71,13 +88,23 @@ func regions(guide: bool) -> Dictionary:
 
 func press(point: Vector2,guide: bool) -> void:
 	var areas := regions(guide)
+	if confirming:
+		confirming = false
+		if areas.reset_now.has_point(point):
+			game.reset_save()
+		return
 	if not frame().has_point(point) or areas.close.has_point(point):
 		ui.close_panels()
 		return
 	for key in areas:
 		if not areas[key].has_point(point):
 			continue
-		if key in PAGES:
+		if key=="reset_save":
+			confirming = true
+		elif key=="station":
+			recipe = "station"
+			ui.toast_time = 0
+		elif key in PAGES:
 			page = key
 			ui.toast_time = 0
 		elif key.begins_with("item_"):
@@ -87,7 +114,7 @@ func press(point: Vector2,guide: bool) -> void:
 			recipe = key.trim_prefix("recipe_")
 			ui.toast_time = 0
 		elif key=="use":
-			if Pack.selectable(item):
+			if Pack.selectable(item) and game.zone==game.HOME:
 				ui.close_panels()
 				ui.bar_choice = item
 			else:
@@ -111,6 +138,13 @@ func draw(guide: bool) -> void:
 	var p := box.position
 	var buttons := regions(guide)
 	ui.draw_rect(Rect2(Vector2.ZERO,ui.size),Color("0a1727ac"))
+	if confirming:
+		ui._board(Rect2(p+Vector2(174,178),Vector2(562,282)),INK,ORANGE,25,2)
+		ui._text(p+Vector2(455,230),"Reset this save?",31,ORANGE)
+		_note(p+Vector2(208,279),"This permanently clears your island, money, items, upgrades and settings. You’ll start again with one axe.",494)
+		_button(buttons.cancel,"Keep playing",PANEL)
+		_button(buttons.reset_now,"Reset everything",Color("ff9279"))
+		return
 	ui._board(box,INK,Color("e5dabe"),29,3)
 	var title := "Inventory"
 	if guide:
@@ -140,23 +174,23 @@ func draw(guide: bool) -> void:
 		"Orders": _orders(p,buttons)
 	var hint := "Tap a stack to inspect it"
 	match page:
-		"Craft": hint = "Craft anywhere. Select a finished item at home to build."
+		"Craft": hint = "Use the table beside the path at home. Upgrades run while you play."
 		"Tools": hint = "%d crystals mined   •   Sell them at Kite Island or use them in recipes"%pack.mined
 		"Orders": hint = "Deliver the listed goods at Pip’s red stall"
 	if page=="Items":
-		if game.village.vendor()=="exchange":
+		if store=="exchange" and game.village.vendor()=="exchange":
 			hint = "Choose any stack to sell one item or the whole stack"
 		elif not _stock().is_empty():
 			hint = "Choose an item and tap Buy one"
 		elif game.zone==game.HOME:
-			hint = "Select a seed or tree to put it on your hotbar"
+			hint = "Select a tool, seed or block to use it"
 	ui._text(p+Vector2(455,607),ui.toast if ui.toast_time>0 else hint,17,GREEN if ui.toast_time>0 else PALE)
 
 func _guide(p: Vector2) -> void:
 	var steps := [
-		["plank","Build a bridge","Follow the path to the edge. Select grass or planks and tap the + squares to cross the nine-block gap."],
-		["turf","Shape your island","Tap terrain with Break to collect it. Drag to look around. Your spawn square stays in place."],
-		["sapling","Grow a forest","Select Hand and hold Chop or Mine near a resource. Home rocks are finite. Plant saplings on grass to grow cedars."],
+		["axe","Start with your axe","Hold Chop near the cedar. Replant the sapling. Take three logs to the blueprint table on the left of the path."],
+		["plans","Build a bridge","Craft one pick and two batches of planks. Select planks and tap the + squares to bridge the nine-block gap."],
+		["turf","Shape your island","Tap Break, then tap terrain to collect grass. Select a block to build. Upgrade the table under Craft to unlock new recipes."],
 		["amethyst","Visit Kite Island","Cross the gold arch and open Map to find the shops. Approach a counter to trade, or talk to a courier."]
 	]
 	for i in range(steps.size()):
@@ -168,7 +202,7 @@ func _guide(p: Vector2) -> void:
 
 func _items(p: Vector2,b: Dictionary) -> void:
 	var stock := _stock()
-	var items: Array = Pack.ITEMS if stock.is_empty() else stock
+	var items := _items_shown()
 	for id in items:
 		var rect: Rect2 = b["item_"+id]
 		var n: int = pack.amount(id)
@@ -176,14 +210,14 @@ func _items(p: Vector2,b: Dictionary) -> void:
 		ui._board(rect,TILE if active else PANEL,ORANGE if active else Color("aecfde24"),15,3 if active else 1)
 		var c := rect.get_center()
 		if not stock.is_empty():
-			Icons.item(ui,c-Vector2(181,0),36,id)
+			Icons.item(ui,c-Vector2(181,0),26,id)
 			_left(c+Vector2(-120,-19),pack.title(id),23)
 			_left(c+Vector2(-120,18),"%d in inventory"%n,16,PALE)
 			ui._text(c+Vector2(167,0),Economy.money(Pack.BUY[id]),22,ORANGE)
 		else:
-			Icons.item(ui,c+Vector2(-6,-7),19,id)
-			ui._text(c+Vector2(0,23),pack.title(id),13,WHITE if n else PALE)
-			if id!="pick":
+			Icons.item(ui,c+Vector2(-6,-7),16 if items.size()>25 else 19,id)
+			ui._text(c+Vector2(0,rect.size.y*0.5-15),pack.title(id),13,WHITE if n else PALE)
+			if id not in ["pick","axe"]:
 				ui._text(c+Vector2(24,-22),str(n),13,ORANGE if n else PALE)
 	ui._board(Rect2(p+Vector2(544,161),Vector2(335,416)),PANEL,Color.TRANSPARENT,19,0)
 	var center := p+Vector2(712,216)
@@ -194,7 +228,7 @@ func _items(p: Vector2,b: Dictionary) -> void:
 	_note(p+Vector2(564,316),Pack.NOTES.get(item,"Mine at Sunrise Quarry. Sell at the market or use in recipes."),295)
 	if b.has("use"):
 		var action := "Select on hotbar"
-		if not Pack.selectable(item):
+		if not Pack.selectable(item) or game.zone!=game.HOME:
 			action = "See recipes" if item in ["log","stone"] else "View tools"
 		_button(b.use,action)
 	if b.has("buy"):
@@ -217,33 +251,88 @@ func _cost(at: Vector2,ingredients: Dictionary,width: float) -> void:
 func _craft(p: Vector2,b: Dictionary) -> void:
 	for id in Pack.CRAFT:
 		var rect: Rect2 = b["recipe_"+id]
-		ui._board(rect,TILE if recipe==id else PANEL,GREEN if recipe==id else Color.TRANSPARENT,15)
-		Icons.item(ui,rect.position+Vector2(42,38),24,id)
-		_left(rect.position+Vector2(89,38),pack.title(id),18)
-		ui._text(rect.position+Vector2(300,38),"×%d"%Pack.YIELD_COUNT[id],18,ORANGE)
+		var locked: bool = pack.tier<Pack.TIER[id]
+		ui._board(rect,TILE if recipe==id else PANEL,GREEN if recipe==id else Color.TRANSPARENT,13)
+		Icons.item(ui,rect.position+Vector2(31,23),16,id)
+		_left(rect.position+Vector2(64,23),pack.title(id),17,PALE if locked else WHITE)
+		var note := "Tier %d"%Pack.TIER[id] if locked else "×%d"%Pack.YIELD_COUNT[id]
+		ui._text(rect.position+Vector2(300,23),note,15,PALE if locked else ORANGE)
+	var title := "Upgrade table"
+	if pack.upgrade_left>0:
+		var secs := ceili(pack.upgrade_left)
+		title = "Building   %d:%02d"%[floori(secs/60.0),secs%60]
+	elif pack.tier==3:
+		title = "Tier 3 complete"
+	_button(b.station,title,ORANGE,19)
 	ui._board(Rect2(p+Vector2(394,161),Vector2(485,416)),PANEL,Color.TRANSPARENT,19,0)
-	ui._text(p+Vector2(636,206),pack.title(recipe),25)
-	_note(p+Vector2(423,248),Pack.NOTES[recipe],422)
-	_cost(p+Vector2(440,327),Pack.COSTS[recipe],395)
-	var ready: bool = pack.enough(Pack.COSTS[recipe])
-	_button(b.craft,"Craft   ×%d"%Pack.YIELD_COUNT[recipe] if ready else "Missing ingredients",GREEN if ready else TILE,20)
+	ui._text(p+Vector2(636,190),"Tier %d   •   %s"%[pack.tier,Pack.STATIONS[pack.tier-1]],17,GREEN)
+	var near: bool = game.at_table()
+	if recipe=="station":
+		if pack.tier==3:
+			Icons.item(ui,p+Vector2(636,328),64,"moonpod")
+			ui._text(p+Vector2(636,446),"All recipes unlocked",24)
+			return
+		var next: String = Pack.STATIONS[pack.tier]
+		ui._text(p+Vector2(636,235),next,25)
+		var unlock := "Slate bricks and Tide lanterns" if pack.tier==1 else "Breeze mills and Moon seeds"
+		_note(p+Vector2(413,273),unlock+"   •   %d min"%roundi(Pack.UPGRADE_TIME[pack.tier-1]/60.0),446)
+		if pack.upgrade_left>0:
+			Icons.item(ui,p+Vector2(636,363),44,"plans")
+			var fill: float = 1.0-pack.upgrade_left/Pack.UPGRADE_TIME[pack.tier-1]
+			ui._plate(p+Vector2(636,448),389,15,INK)
+			ui._plate(p+Vector2(442+194*fill,448),maxf(2,388*fill),15,GREEN)
+			ui._text(p+Vector2(636,508),title,22,ORANGE)
+			return
+		var cost: Dictionary = Pack.UPGRADE_COST[pack.tier-1]
+		for i in range(cost.size()):
+			var id: String = cost.keys()[i]
+			var at := p+Vector2(433,317+i*49)
+			Icons.item(ui,at,16,id)
+			_left(at+Vector2(34,0),pack.title(id),17)
+			ui._text(at+Vector2(356,0),"%d / %d"%[pack.amount(id),cost[id]],17,GREEN if pack.amount(id)>=cost[id] else ORANGE)
+		_button(b.upgrade_table,"Start upgrade" if near else "Return to your table",GREEN if near and pack.enough(cost) else TILE,19)
+		return
+	ui._text(p+Vector2(636,232),pack.title(recipe),24)
+	_note(p+Vector2(423,271),Pack.NOTES[recipe],422)
+	_cost(p+Vector2(440,337),Pack.COSTS[recipe],395)
+	var caption := "Craft   ×%d"%Pack.YIELD_COUNT[recipe]
+	if pack.tier<Pack.TIER[recipe]:
+		caption = "Requires tier %d"%Pack.TIER[recipe]
+	elif recipe=="pick" and pack.amount("pick")>0:
+		caption = "Already owned"
+	elif not near:
+		caption = "Return to your table"
+	elif not pack.enough(Pack.COSTS[recipe]):
+		caption = "Missing ingredients"
+	_button(b.craft,caption,GREEN if caption.begins_with("Craft") else TILE,19)
 
 func _tools(p: Vector2,b: Dictionary) -> void:
 	ui._board(Rect2(p+Vector2(32,162),Vector2(416,412)),PANEL,Color.TRANSPARENT,19,0)
 	ui._text(p+Vector2(240,211),"Sunrise Quarry",24)
+	var stacks := 0
 	for i in range(4):
-		var row := p+Vector2(56,282+i*69)
+		if pack.stock[i]==0:
+			continue
+		var row := p+Vector2(56,282+stacks*69)
 		ui._gem(row,17,i)
 		_left(row+Vector2(42,0),pack.ORES[i][0],18)
 		ui._text(row+Vector2(221,0),"×%d"%pack.stock[i],17)
 		ui._text(row+Vector2(312,0),Economy.money(pack.ORES[i][2]),17,ORANGE)
-	Icons.item(ui,p+Vector2(680,203),34,"pick")
-	if b.has("pick"):
+		stacks += 1
+	if stacks==0:
+		Icons.item(ui,p+Vector2(241,330),47,"plans")
+		_note(p+Vector2(69,425),"No crystals collected. Follow the rails on Kite Island to reach the quarry.",342)
+	Icons.item(ui,p+Vector2(680,203),34,"pick" if pack.amount("pick") else "axe")
+	if not pack.amount("pick"):
+		ui._text(p+Vector2(680,270),"Axe",23)
+		_note(p+Vector2(493,315),"Hold Chop beside a cedar. Take one log to the blueprint table to make your first pick.",374)
+	elif b.has("pick"):
 		ui._upgrade_card(b.pick,pack.tool,pack.PICK_COST,["Steel pick","Gold pick","Prism pick"],true)
 	else:
 		ui._text(p+Vector2(680,295),pack.title("pick"),24)
 		_note(p+Vector2(493,355),"Visit Sky Forge north of the quarry to upgrade your pick.",374)
-	_note(p+Vector2(493,484),"Hold Mine to chip through layers. Damage stays on the deposit between swings.",374)
+	_button(b.reset_save,"Reset save",Color("ff9b84"))
+	_note(p+Vector2(493,446),"Hold Mine to chip through layers. Damage stays on the deposit between swings.",374)
 
 func _orders(p: Vector2,b: Dictionary) -> void:
 	var order: Array = pack.order()
@@ -268,13 +357,19 @@ func _orders(p: Vector2,b: Dictionary) -> void:
 
 func _map(p: Vector2) -> void:
 	var market = game.village
-	var center := p+Vector2(315,375)
-	var scale := 9.05
+	var center := p+Vector2(315,355)
+	var scale := 6.08
 	ui._board(Rect2(p+Vector2(22,92),Vector2(585,456)),PANEL,Color.TRANSPARENT,20,0)
 	var land := PackedVector2Array()
 	for corner in [Vector2(-20,-26),Vector2(20,-26),Vector2(30,-16),Vector2(30,8),Vector2(19,19),Vector2(-19,19),Vector2(-30,8),Vector2(-30,-16)]:
 		land.append(center+corner*scale)
 	ui.draw_colored_polygon(land,Color("326555"))
+	for side in [-1,1]:
+		var tip := center+Vector2(42*side,2)*scale
+		ui.draw_line(center+Vector2(30*side,2)*scale,tip,Color("c1a174"),9)
+		ui.draw_rect(Rect2(tip-Vector2(25,25),Vector2(50,50)),Color("ac7443" if side>0 else "307659"))
+		Icons.item(ui,tip,16,"sunstone" if side>0 else "amethyst")
+		ui._text(tip-Vector2(0,45),"Mesa" if side>0 else "Grove",14)
 	for z in [2,-9,-18]:
 		ui.draw_line(center+Vector2(-20,z)*scale,center+Vector2(20,z)*scale,Color("c1a174"),8)
 	for x in [-11,0,9]:

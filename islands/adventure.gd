@@ -18,7 +18,7 @@ var chimes := preload("res://tycoon/chimes.gd").new()
 var home := preload("res://islands/garden.gd").new()
 var gathering := preload("res://islands/gathering.gd").new()
 var village := preload("res://islands/market.gd").new()
-var zone := HOME
+var zone: int = HOME
 var portals := []
 var transit := -1.0
 var destination := -1
@@ -58,12 +58,13 @@ func _ready() -> void:
 	pilot.spawn = home.to_global(Layout.SPAWN)
 	pilot.reset()
 	if first:
-		ui.message("Harvest the wheat, then bridge to the gold portal",5)
+		ui.message("Chop the cedar and take its logs to the blueprint table",5)
 		_save()
 
 func apply_preferences() -> void:
 	pilot.sensitivity = [0.64,1.0,1.45][account.sensitivity]
 	pilot.camera_distance = default_distance*[0.84,1.0,1.28][account.zoom]
+	pilot.rig.set_astronaut(account.astronaut)
 	pilot.rig.suit.set_palette(account.style)
 
 func _gate(parent: Node3D,at: Vector3,target: int,angle: float) -> void:
@@ -78,14 +79,13 @@ func _travel(dt: float) -> void:
 	if transit<0:
 		var gate = portals[zone]
 		var foot: Vector3 = gate.to_local(pilot.position)
-		# Keep the destination arch out of the camera when walking away.
-		gate.visible = not (foot.z>0.56 and gate.to_local(pilot.camera.global_position).z<0.0 and absf(foot.x)<2.6)
+		gate.clear_sight(pilot.camera.global_position,pilot.position+Vector3.UP*1.1)
 		if ui.modal() or ui.respawn or absf(foot.x)>1.05 or absf(foot.z)>0.56 or foot.y< -0.15 or foot.y>1.78:
 			return
 		transit = 0.0
 		destination = gate.destination
 		gathering.cancel()
-		home.set_mode("hand")
+		home.set_mode("axe")
 		ui.clear_input()
 		ui.pops.clear()
 		ui.toast_time = 0
@@ -102,7 +102,7 @@ func _travel(dt: float) -> void:
 		# A fall uses the island checkpoint. A crossing always exits the arch.
 		pilot.spawn = home.to_global(Layout.SPAWN) if zone==HOME else arrival
 		pilot.reset_at(arrival,PI if zone==HOME else 0.0)
-		exit_gate.hide()
+		exit_gate.clear_sight(pilot.camera.global_position,pilot.position+Vector3.UP*1.1)
 	if transit>=1.0:
 		transit = -1.0
 		ui.clear_input()
@@ -128,13 +128,37 @@ func _physics_process(dt: float) -> void:
 	if dirty and autosave>=4.0:
 		_save()
 
+func at_table() -> bool:
+	return zone==HOME and transit<0 and home.bench.nearby(pilot.position)
+
+func reset_save() -> void:
+	# Replace the save only after the player confirms. A failed write leaves
+	# the current world running, and exit handlers must never overwrite it.
+	var fresh := Economy.new()
+	fresh.bag = Pack.new()
+	if save_path.is_empty() or not fresh.store(save_path):
+		ui.message("Could not reset this save")
+		return
+	dirty = false
+	set_physics_process(false)
+	ui.close_panels()
+	if get_tree().current_scene==self:
+		get_tree().reload_current_scene()
+
 func inventory_action(action: String,id: String) -> void:
 	var pack = account.bag
 	var result := ""
-	if action!="craft" and (zone!=MARKET or not village.allows(action,id)):
+	if action in ["craft","upgrade_table"]:
+		if not at_table():
+			ui.message("Stand beside your crafting table at home")
+			return
+	elif zone!=MARKET or not village.allows(action,id):
 		ui.message("Visit the matching stall on Kite Island")
 		return
 	match action:
+		"upgrade_table":
+			if pack.start_upgrade():
+				result = "Building "+pack.STATIONS[pack.tier]
 		"craft":
 			if pack.craft(id):
 				result = "Crafted %d × %s"%[pack.YIELD_COUNT[id],pack.title(id)]
@@ -150,6 +174,9 @@ func inventory_action(action: String,id: String) -> void:
 				if pack.deliver(account):
 					result = "Order delivered   +"+Economy.money(pay)
 		"pick":
+			if pack.amount("pick")==0:
+				ui.message("Craft your first pick at home")
+				return
 			if pack.upgrade(account,true):
 				result = "New pickaxe equipped"
 			else:

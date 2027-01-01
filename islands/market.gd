@@ -5,7 +5,7 @@ const S = preload("res://world/shapes.gd")
 const M = preload("res://tycoon/machines.gd")
 const Layout = preload("res://islands/layout.gd")
 const SHOPS := {
-	"seeds":{"at":Vector3(-6,0,-1),"title":"Fern’s Seeds","tint":"278b75","stock":["seed","carrot_seed","potato_seed"]},
+	"seeds":{"at":Vector3(-6,0,-1),"title":"Fern’s Seeds","tint":"278b75","stock":["seed","carrot_seed","potato_seed","bell_seed","kite_seed"]},
 	"orders":{"at":Vector3(0,0,-3),"title":"Pip’s Orders","tint":"e5594d","stock":[]},
 	"exchange":{"at":Vector3(6,0,-1),"title":"Exchange","tint":"7b65c1","stock":[]},
 	"nursery":{"at":Vector3(-17,0,-1),"title":"Bloom Nursery","tint":"d14376","stock":["sapling","cherry_pit"]},
@@ -56,7 +56,7 @@ func vendor() -> String:
 func allows(action: String,id := "") -> bool:
 	var stall := vendor()
 	match action:
-		"sell","all": return stall=="exchange" and id!="pick"
+		"sell","all": return stall=="exchange" and id not in ["pick","axe"]
 		"deliver": return stall=="orders"
 		"pick": return stall=="forge"
 		"buy": return stall!="" and id in SHOPS[stall].stock
@@ -139,14 +139,18 @@ func _landmarks() -> void:
 			Art.tree(tree,0)
 		else:
 			Art.cherry(tree,i%2==0)
-	for i in range(12):
-		var bed := S.joint(park,Vector3(-8+i%4,0,-6+floori(i/4.0)))
-		Art.crop(bed,3,["seed","carrot_seed","potato_seed"][floori(i/4.0)])
-	for x in [-24,-18,-6,6,18,24]:
-		for z in [-20,14]:
-			if x< -10 and z>0:
-				continue
-			_hut(park,Vector3(x,0,z),"5583a1" if x%4==0 else "c75a4b")
+	var varieties := Layout.GROW.keys()
+	for column in range(varieties.size()):
+		for stage in range(4):
+			var bed := S.joint(park,Vector3(-9+column,0,-7+stage))
+			Art.crop(bed,stage,varieties[column])
+	# Each house needs its back corners, steps and roof inside the bevel.
+	for x in [-19,-12,-5,5,12,19]:
+		_hut(park,Vector3(x,0,-22),"5583a1" if x%2 else "c75a4b")
+	for x in [-6,6,15]:
+		_hut(park,Vector3(x,0,15),"5583a1" if x==15 else "c75a4b")
+	_outcrop(-1)
+	_outcrop(1)
 	for d in [-1,1]:
 		for j in range(12):
 			var k := float(j)/12.0
@@ -180,6 +184,10 @@ func _landmarks() -> void:
 
 func _hut(park: Node3D,at: Vector3,color: String) -> void:
 	S.solid(park,at+Vector3.UP*1.68,Vector3(4.6,3.36,3.9),Art.CLOTH)
+	S.box(park,at+Vector3.UP*0.14,Vector3(4.73,0.32,4.04),"66566a")
+	S.box(park,at+Vector3(0,0.083,2.22),Vector3(1.59,0.17,0.56),"bd8b62")
+	for side in [-1,1]:
+		S.box(park,at+Vector3(2.24*side,1.74,1.91),Vector3(0.17,3.25,0.17),Art.BARK)
 	for d in [-1,1]:
 		S.box(park,at+Vector3(d*1.26,4.03,0),Vector3(3.28,0.44,4.65),color,Vector3(0,0,-d*32))
 		S.box(park,at+Vector3(d*1.37,1.91,1.98),Vector3(0.99,1.13,0.12),Art.NAVY)
@@ -189,3 +197,37 @@ func _hut(park: Node3D,at: Vector3,color: String) -> void:
 	S.box(park,at+Vector3(1.44,4.2,-1.13),Vector3(0.65,2.15,0.62),Art.BARK)
 	for j in range(5):
 		S.box(park,at+Vector3(0,3.5+j*0.28,0),Vector3(4.36-j*0.89,0.31,3.88),Art.OAK)
+
+# Both small islands have a level wooden crossing and walkable block tops.
+func _outcrop(side: int) -> void:
+	var shelf := S.joint(self,Vector3(side*42,0,2),"Sun Mesa" if side>0 else "Amethyst Grove")
+	S.solid(shelf,Vector3(-side*8,-0.17,0),Vector3(7,0.34,3))
+	for j in range(5,12):
+		S.box(shelf,Vector3(-side*j,-0.17,0),Vector3(0.985,0.34,3.0),Art.OAK if j%2 else "da9354")
+		for d in [-1,1]:
+			if j%3==2:
+				S.box(shelf,Vector3(-side*j,0.17,1.4*d),Vector3(0.19,0.9,0.19),Art.BARK)
+				S.box(shelf,Vector3(-side*j,0.66,1.4*d),Vector3(0.24,0.2,0.24),"ffcf62")
+	for z in range(-4,5):
+		var w := mini(4,6-absi(z))
+		S.solid(shelf,Vector3(0,-0.5,z),Vector3(2*w+1,1,1))
+		for x in range(-w,w+1):
+			var at := Vector3(x,0,z)
+			var h := 5-maxi(absi(x),absi(z))+(posmod(z+x,3))
+			var tint := ["dd8844","f3b95b"] if side>0 else ["409876","74b86c"]
+			S.box(shelf,at-Vector3.UP*0.21,Vector3(1,0.42,1),tint[posmod(x+z*z,2)])
+			S.box(shelf,at-Vector3.UP*(0.42+h*0.5),Vector3(1,h,1),"99534a" if side>0 else "50496b")
+	for d in [-1,1]:
+		var pos := Vector3(2*side,0,2*d)
+		if side<0:
+			S.solid(shelf,pos+Vector3.UP*1.45,Vector3(0.64,2.9,0.64),Art.BARK)
+			for k in range(3):
+				var width := 2.6-0.8*k
+				S.box(shelf,pos+Vector3.UP*(2.4+k*0.8),Vector3(width,0.8,width),["257571","34aa88","98d967"][k])
+		else:
+			S.solid(shelf,pos+Vector3.UP*1.23,Vector3(0.72,2.46,0.72),"378966")
+			S.box(shelf,pos+Vector3(d*0.62,1.12,0),Vector3(0.65,0.41,0.45),"38875a")
+			S.box(shelf,pos+Vector3(d*0.89,1.55,0),Vector3(0.47,1.04,0.52),"65ad53")
+			S.box(shelf,pos+Vector3.UP*2.56,Vector3(0.43,0.22,0.41),"ff8167")
+	Art.signpost(shelf,Vector3(0,3.6,0),shelf.name)
+	S.batch(shelf)

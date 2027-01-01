@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+uniform bool through = false;
 uniform vec3 tint : source_color;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -12,5 +13,6 @@ void fragment() {
 	float rim = smoothstep(0.78, 1.0, r);
 	vec3 dark = vec3(0.17, 0.042, 0.31);
 	vec3 sky = mix(dark, tint, 0.25 + 0.38*r + pulse + band*0.19 + foam*0.38);
+	ALPHA = through ? 0.16 + rim*0.84 : 1.0;
 	ALBEDO = mix(sky,vec3(1.0, 0.99, 0.81),0.9 * rim + 0.91 * pow(1.0 - r, 5.0) + foam * 0.22);
 }

@@ -12,23 +12,33 @@ See [Xogot’s import guide](https://docs.xogot.com/documentation/xogot/getting-
 
 ## Your first harvest
 
-You start with **$0, a steel pick, three ripe wheat plants and one mature cedar**. Select **Hand** and tap **Harvest** next to each wheat plant. Save the wheat for Pip’s first delivery. Each plant gives one wheat and a chance to recover seed.
+A fresh island starts with **one axe**. Only owned stacks appear in Items. The hotbar fills as you find tools, seeds and building pieces. Mature plants and rocks are part of the island.
 
-## Reach the main island
+1. Stand beside the cedar and hold **Chop**. You get three logs and at least one sapling. Replant the sapling on free grass.
+2. Approach the blueprint table on the left of the path and tap **Craft**. Make one pick and two batches of five planks. You can also dig up grass with **Break** to extend the island.
+3. Tap **Harvest** beside the three wheat plants and keep the wheat for Pip. Harvesting and gathering automatically use an available tool.
+4. Follow the path to the edge, select planks and tap the **+** squares over the nine-block gap. Walk forward as you build. Swipe to look around. Tap **Done** or choose a tool to exit building.
+5. Walk through the gold portal. The crossing places you two metres in front of the green arch on **Kite Island**. Walk back through the green arch to return to Lantern Rock beside your bridge.
 
-1. Follow the tan path to the edge. The gold portal stands on a smaller island across a **nine-block gap**. You start with ten grass blocks and six cedar planks.
-2. Choose grass or planks. Tap the **+** squares over the gap to place blocks, walking forward as you build. Swipe to look around. Placing and breaking use the regular third-person view.
-3. Walk through the arch. The animated crossing places you two metres in front of the green portal, facing the market on **Kite Island**. Walk back through the green arch to return to Lantern Rock beside your bridge.
-4. Follow the rails to the right for **Sunrise Quarry**. Hold **Mine** by the highlighted boulder or deposit. The quarry supplies stone, aquamarine, amethyst, sunstone and ruby. Deposits refill after 11–28 seconds once you step clear.
-5. Walk to Pip’s red counter and tap **Trade → Deliver order**. Your three wheat earn $95. Walk west to Fern’s green counter to buy seeds.
+## Your workshop
+
+Browse all recipes in **Inventory → Craft**. Stand at your home table to craft or press **Upgrade table** and then **Start upgrade**. Upgrades consume the displayed materials once. You can keep playing, trading and crafting while construction runs. The countdown advances during play on either island and resumes after saving.
+
+| Station | Cost to unlock | Build time | New recipes |
+| --- | --- | --- | --- |
+| Blueprint table | On the starting island | Ready | Pick, cedar planks, grass blocks |
+| Carpenter’s bench | 3 logs and 6 stone | 3 min | Slate bricks, Tide lanterns |
+| Crystal workshop | 12 planks, 8 bricks, 2 amethyst and 3 Honeybells | 8 min | Breeze mills and Moon seeds |
 
 ## Kite Island
+
+Follow the rails east for **Sunrise Quarry**. The wooden bridges farther east and west lead to Sun Mesa and Amethyst Grove, with renewable crystals. Deliver three wheat to Pip for $95.
 
 Tap **Map** to see your position, the shops, the quarry, five roaming couriers and the home portal. The couriers pause when you approach. Tap **Talk** for directions and tips. **Trade** appears only at a counter. Step onto its striped rug to see what the shop offers.
 
 | Shop | What you can do |
 | --- | --- |
-| Fern’s Seeds | Buy wheat, carrot and potato seeds |
+| Fern’s Seeds | Buy wheat, carrot, potato, Honeybell and Kitefruit seeds |
 | Pip’s Orders | Complete deliveries for coins |
 | Exchange | Sell individual items or whole stacks |
 | Bloom Nursery | Buy cedar saplings and cherry trees |
@@ -37,17 +47,20 @@ Tap **Map** to see your position, the shops, the quarry, five roaming couriers a
 
 ## Grow a garden
 
-At home, open **Inventory → Items**, select a seed or tree and tap **Select on hotbar**. Then tap an empty grass square. The new plant replaces the previous selection in slot 2 or 9. The other varieties stay in your inventory.
+At home, open **Inventory → Items**, select a seed or tree and tap **Select on hotbar**. Then tap an empty grass square. If all nine slots are in use, selecting a new item replaces the last shortcut. You keep the previous stack.
 
 | Plant | Shop price | Growth time | Harvest |
 | --- | --- | --- | --- |
 | Wheat | $4 | 24 seconds | 1 wheat |
 | Carrot | $12 | 40 seconds | 1 carrot |
 | Potato | $20 | 55 seconds | 1 potato |
+| Honeybell | $30 | 70 seconds | 1 hanging Honeybell |
+| Kitefruit | $45 | 95 seconds | 1 winged fruit |
+| Moonpod | Crafted | 2 minutes | 1 Moonpod |
 | Cedar | $14 | 3 minutes | 3 logs and 1 or 2 saplings |
 | Cherry tree | $160 | 3 minutes | 3 cherries, then 3 more every minute |
 
-Each wheat, carrot or potato harvest returns two matching seeds 30% of the time, one seed 65% of the time and no seeds 5% of the time. A Breeze mill uses a seed from the harvest or inventory to replant. If none are available the bed stays empty. Chopping a cedar always gives one sapling and has a 10% chance of giving a second.
+Each seed-grown crop harvest returns two matching seeds 30% of the time, one seed 65% of the time and no seeds 5% of the time. A Breeze mill uses a seed from the harvest or inventory to replant. If none are available the bed stays empty. Chopping a cedar always gives one sapling and has a 10% chance of giving a second.
 
 Harvesting cherries leaves the tree standing. Use **Break** if you want to move it. Walk near a growing plant to see its countdown.
 
@@ -55,15 +68,7 @@ Harvesting cherries leaves the tree standing. Use **Break** if you want to move 
 
 Use the left stick to move and drag the world to orbit the camera. Tap a square directly, or aim the centre dot and use the action button. Dragging to turn cancels placement. Tap **Done** or **Hand** to stop building. Use **Guide** for tips at home and **Map** to navigate Kite Island.
 
-| Slot | Item | Action |
-| --- | --- | --- |
-| 1 | Hand | Harvest crops or hold **Chop** or **Mine** on a highlighted resource |
-| 2 | Crop seed | Plant wheat, carrots or potatoes on grass |
-| 3–5 | Grass, planks, bricks | Extend the edge, repair holes or stack blocks |
-| 6 | Tide lantern | Place a light |
-| 7 | Breeze mill | Harvest and replant crops within four squares |
-| 8 | Break | Collect ground, placed blocks, crops, young saplings or cherry trees |
-| 9 | Tree | Plant a cedar or cherry tree on grass |
+The hotbar contains up to nine owned tools, plants and building materials. Tap **Break** above the world to dig up a block or plant. Pick a stack to build or plant with it. An empty stack disappears automatically.
 
 Hold the action button through several tool swings. The gold ring shows progress. Releasing early or moving interrupts the action. Tool strikes throw chips, expose cracks and knock layers off deposits. Partially mined rocks retain their damage between visits. A boulder gives three stone. **Home rocks never respawn.** To replace a felled tree, plant a sapling on grass. You can buy more saplings at the market.
 
@@ -71,32 +76,36 @@ Breaking a ground tile opens a hole you can fall through. The spawn square and t
 
 The building area extends 24 squares from the centre in each direction. You can build seven levels up and have up to 480 placed pieces, 72 crops and 24 trees.
 
-On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 for the hotbar, I or B for inventory, V for Build or Trade and T for the guide or map. Escape closes a panel or exits building.
+On a keyboard, use WASD to move, Space to jump, E for the action button, 1–9 for the hotbar, I or B for inventory, V for Break or Trade and T for the guide or map. Escape closes a panel or exits building.
 
-Open **Outfit** or press **P** to turn the fox around, try five colors, and adjust camera distance or sensitivity. To check collisions, toggle **Hitbox** there or press **H**.
+Open **Outfit** or press **P** to choose the fox or the original astronaut, try five colors, and adjust camera distance or sensitivity. To check collisions, toggle **Hitbox** there or press **H**.
 
 ## Inventory and crafting
 
-**Items** holds separate stacks of supplies and up to 9,999 crystals across the four ore types. **Tools** shows pick and ore details. Buy upgrades at Sky Forge. **Orders** shows the next delivery. Open **Craft** anywhere to use the following recipes.
+**Items** holds separate stacks of supplies and up to 9,999 crystals across the four ore types. **Tools** shows pick and ore details. Buy upgrades at Sky Forge. **Orders** shows the next delivery. The table unlocks these recipes by tier.
 
 | Ingredients | Result |
 | --- | --- |
-| 1 cedar log | 4 cedar planks |
+| 1 cedar log | 1 permanent pick |
+| 1 cedar log | 5 cedar planks |
 | 1 stone and 1 wheat seed | 3 grass blocks |
 | 1 stone | 2 slate bricks |
 | 1 cedar log and 1 aquamarine | 1 Tide lantern |
 | 6 cedar planks, 4 slate bricks and 1 amethyst | 1 Breeze mill |
+| 2 Kitefruit and 1 amethyst | 2 Moon seeds |
 
 ## Saves
 
-The visual update keeps your existing harvest-season save. It uses `user://driftgarden-v2.json` and leaves the earlier Driftgarden and Skypark saves untouched. Later launches resume the new save with your balance, pick, inventory, island builds, orders, plants and mining damage. Plant growth and quarry respawns advance during play only.
+Current harvest saves keep their earned progress and existing pick. A new table is placed on open ground. The save at `user://driftgarden-v2.json` includes your character, settings, table tier, remaining construction time, inventory, island, orders and mining damage. Crops grow and quarry deposits replenish during play.
+
+For testing, use **Inventory → Tools → Reset save → Reset everything**. This permanently replaces the current Driftgarden save with a fresh axe-only island. The curved arrow on the main screen only returns you to your checkpoint.
 
 ## Editing
 
 - `Driftgarden.tscn` is the standalone game scene. `islands/adventure.gd` handles travel between the garden and Kite Island.
 - `islands/garden.gd`, `layout.gd` and `grid.gd` handle terrain edits, crops, placement checks and edge markers. `islands/meadow.gd` builds a single visible floor per square and adds the exposed sides when you dig.
 - `islands/market.gd` controls the shops, roaming couriers and landmarks on Kite Island.
-- `islands/gathering.gd` runs tool swings, sapling growth and quarry replenishment. `art.gd` builds the islands and `gate.gd` builds the arches.
+- `islands/gathering.gd` runs tool swings, sapling growth and quarry replenishment. `art.gd` builds the islands and `gate.gd` builds the arches. `workshop.gd` draws the three station models and `botany.gd` builds the crop stages.
 - `islands/inventory.gd` defines stacks, recipes, prices and orders. `hud.gd`, `panels.gd` and `icons.gd` draw controls and menus.
 
 The HUD uses [Fredoka](interface/fredoka/OFL.txt), distributed under the SIL Open Font License.

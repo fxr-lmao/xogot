@@ -27,13 +27,13 @@ func sync(pack) -> void:
 	edges.clear()
 	var cells := {}
 	var tool: String = pack.selected
-	visible = tool!="hand"
+	visible = tool not in ["axe","pick"]
 	if not visible:
 		return
 	for x in range(center.x-7,center.x+8):
 		for z in range(center.z-7,center.z+8):
 			var c := Vector3i(x,0,z)
-			if L.protected(c):
+			if L.protected(c) or pack.at_bench(c):
 				continue
 			var kind := L.below(c,pack.builds,pack.holes)
 			if kind=="":

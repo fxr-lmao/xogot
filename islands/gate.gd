@@ -9,6 +9,21 @@ var destination := 0
 var crown: Node3D
 var shimmer: Node3D
 var clock := 0.0
+var current := ShaderMaterial.new()
+var through := false
+
+# Intersect the actual eye-to-character segment with the portal disk.
+# The frame, rim and sign stay solid even directly behind the exit.
+func clear_sight(eye: Vector3,focus: Vector3) -> void:
+	var a := to_local(eye)
+	var b := to_local(focus)
+	var overlaps := false
+	if a.z*b.z<=0 and not is_equal_approx(a.z,b.z):
+		var hit := a.lerp(b,a.z/(a.z-b.z))
+		overlaps = Vector2(hit.x,hit.y-1.52).length()<1.55
+	if through!=overlaps:
+		through = overlaps
+		current.set_shader_parameter("through",through)
 
 func build(target: int) -> void:
 	destination = target
@@ -46,7 +61,7 @@ func build(target: int) -> void:
 	surface.mesh = quad
 	surface.position = mid
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := ShaderMaterial.new()
+	var mat := current
 	mat.shader = preload("res://islands/current.gdshader")
 	mat.set_shader_parameter("tint",Color(ink))
 	surface.material_override = mat

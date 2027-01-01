@@ -32,6 +32,32 @@ static func item(ui,c: Vector2,r: float,id: String) -> void:
 			ui._line(c,[Vector2(-0.925,0)*r,Vector2(0,0.47)*r,Vector2(0.925,0)*r],Color("1829408e"),r*0.084)
 		return
 	match id:
+		"bell_seed","kite_seed","moon_seed":
+			var crop: String = pack.Layout.PRODUCE[id]
+			_poly(ui,c,r,[-0.85,-0.95,0.85,-0.95,0.85,0.95,-0.85,0.95],"fff1be")
+			_poly(ui,c,r,[-0.7,-0.68,0.7,-0.68,0.7,0.69,-0.7,0.69],"25455c")
+			item(ui,c,r*0.58,crop)
+		"bell":
+			_poly(ui,c,r,[-0.83,0.57,-0.56,0.14,-0.42,-0.44,0,-0.67,0.42,-0.44,0.56,0.14,0.83,0.57],"f7a429")
+			ui.draw_circle(c+Vector2(0,0.68)*r,0.21*r,CREAM,true,-1,true)
+			ui._plate(c+Vector2(0,0.49)*r,r*1.73,r*0.25,GOLD)
+			_poly(ui,c,r,[-0.13,-0.62,0.19,-0.99,0.73,-0.93,0.34,-0.64],"8bdf65")
+		"kitefruit":
+			_poly(ui,c,r,[0,-0.87,0.71,-0.04,0,0.96,-0.71,-0.04],"f34972")
+			for d in [-1,1]:
+				_poly(ui,c,r,[0,-0.05,d,-0.67,d*0.66,0.01,0,0.48],"ffb266")
+		"moonpod":
+			ui.draw_circle(c,r*0.71,MINT,false,r*0.12,true)
+			ui.draw_circle(c,r*0.38,CREAM,true,-1,true)
+			for d in [-1,1]:
+				_poly(ui,c,r,[0,1,d*0.82,0.69,d,0.1,d*0.48,0.44],"a183ff")
+		"axe":
+			ui.draw_line(c+Vector2(-0.66,0.96)*r,c+Vector2(0.41,-0.95)*r,Color("f7aa4e"),r*0.24,true)
+			_poly(ui,c,r,[-0.13,-0.92,0.55,-0.6,0.97,-0.59,0.67,0.19,0.4,0.01,-0.34,-0.46],"83b6cb")
+			_poly(ui,c,r,[0.73,-0.59,0.98,-0.6,0.9,-0.17,0.67,0.19,0.46,0.05],"edffff")
+		"plans":
+			_poly(ui,c,r,[-1,-0.69,0.88,-0.86,1,0.61,-0.93,0.79],"51acdc")
+			ui._line(c,[Vector2(-0.52,0.3)*r,Vector2(-0.53,-0.36)*r,Vector2(0.46,-0.38)*r,Vector2(0.49,0.23)*r,Vector2(-0.52,0.3)*r],CREAM,2)
 		"pick":
 			ui._pick(c,r,Color(pack.METAL[pack.tool]))
 		"hand":
@@ -124,6 +150,12 @@ static func nav(ui,c: Vector2,id: String) -> void:
 			ui._plate(c-Vector2(0,6),26,11,Color("ffbe5b"))
 			ui._plate(c+Vector2(0,7),17,8,Color("a45134"))
 			ui._plate(c+Vector2(0,1),5,9,CREAM)
+		"astro":
+			ui.draw_circle(c,15,CREAM,true,-1,true)
+			ui._plate(c,28,17,Color("12304b"))
+			for d in [-1,1]:
+				ui._plate(c+Vector2(5*d,0),4,9,MINT)
+				ui._plate(c+Vector2(15*d,0),5,10,GOLD)
 		"pilot":
 			for d in [-1,1]:
 				_poly(ui,c,1,[d*5,-7,d*15,-15,d*15,4],"ff9542")

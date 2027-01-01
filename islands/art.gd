@@ -27,8 +27,8 @@ static func market_land(parent: Node3D) -> void:
 			var path := (absi(x)<=1 and z>=-21 and z<=13) or (absi(z-2)<=1 and absi(x)<=22)
 			path = path or (absi(z+9)<=1 and absi(x)<=20) or (absi(x+11)<=1 and z>=-18 and z<=11)
 			path = path or (absi(x-9)<=1 and z>=-14 and z<=10) or (absi(z+18)<=1 and absi(x)<=16)
-			var quarry := x>=11 and x<=23 and absi(z)<=5
-			land.tile(at,z,Meadow.SLATE if quarry else (Meadow.PLAZA if path else Meadow.GRASS))
+			var in_yard := x>=11 and x<=23 and absi(z)<=5
+			land.tile(at,z,Meadow.SLATE if in_yard else (Meadow.PLAZA if path else Meadow.GRASS))
 			if edge:
 				for side in Layout.SIDES:
 					var out := at+Vector3(side)
@@ -36,9 +36,11 @@ static func market_land(parent: Node3D) -> void:
 						land.bank(at,Vector3(side),1.24)
 				var depth := rng.randf_range(1.9,4.6)
 				S.box(terrain,at-Vector3.UP*(1.24+depth*0.5),Vector3(1,depth,1),"755a65")
+				if absi(x)==30 and absi(z-2)<=1:
+					continue # Keep the bridge landings clear.
 				if (x+z)%3==0:
 					S.shape(terrain,"rock",at,Vector3(0.84,0.64,0.79),"478462")
-			if not path and not quarry and (edge or rng.randf()<0.36):
+			if not path and not in_yard and (edge or rng.randf()<0.36):
 				land.flowers(terrain,at,edge)
 	for i in range(3):
 		S.shape(terrain,"cliff",Vector3(0,-3.3-2.6*i,-4),Vector3(57-11*i,5.2,44-9*i),["965752","78566a","48476a"][i])
@@ -46,58 +48,8 @@ static func market_land(parent: Node3D) -> void:
 	land.finish(terrain)
 	sky(parent,rng,true)
 
-# Scenery outside the playable area is batched and has no physics.
-static func _pines(sky: Node3D,at: Vector3,height: float) -> void:
-	S.shape(sky,"hex",at+Vector3.UP*height*0.19,Vector3(0.125,0.38,0.125)*height,BARK)
-	for j in range(3):
-		var w := 0.64-j*0.109
-		var peak := at+Vector3.UP*height*(0.41+j*0.187)
-		S.shape(sky,"pine",peak,Vector3(w,0.49,w)*height,["236964","278971","55ad71"][j])
-
-static func _bluff(sky: Node3D,at: Vector3,w: float,stream: bool) -> void:
-	for j in range(3):
-		var d := w*(1.0-0.23*j)
-		S.shape(sky,"cliff",at-Vector3.UP*(0.26+0.255*j)*w,Vector3(d,0.43*w,d),["815366","564d6a","434c69"][j],Vector3(0,18*j,0))
-	S.shape(sky,"cliff",at-Vector3.UP*0.055*w,Vector3(w*1.04,w*0.12,w*1.04),"4a9a5c")
-	S.shape(sky,"rock",at+Vector3.UP*0.002*w,Vector3(w,w*0.09,w),"8fc955")
-	for k in range(7):
-		var pos := at+Vector3(cos(k*2.4)*0.35,-0.26-0.18*sin(k*2),sin(k*2.4)*0.35)*w
-		S.shape(sky,"cliff",pos,Vector3(0.247,0.40,0.228)*w,"62536b")
-	if stream:
-		# The stream spills over the lip toward the centre of the ring.
-		var dir := Vector3(-at.x,0,-at.z).normalized()
-		var yaw := rad_to_deg(atan2(dir.x,dir.z))
-		var lip := at+dir*w*0.47
-		S.shape(sky,"rock",lip,Vector3(w*0.225,0.69,w*0.179),"5ddddc")
-		for i in range(4):
-			var length := w*(1.58+0.2*sin(i*2))
-			var p := lip+dir.cross(Vector3.UP)*w*0.042*(i-1.5)-Vector3.UP*length*0.5
-			S.box(sky,p,Vector3(w*0.042,length,w*0.065),["44c0db","9af6ed","57d5e3","39bbda"][i],Vector3(0,yaw,0))
-
 static func sky(parent: Node3D,rng: RandomNumberGenerator,market: bool) -> void:
-	var sky := S.joint(parent,Vector3.ZERO,"Skyline")
-	for i in range(13):
-		var angle := TAU*(i+0.55)/13
-		var pos := Vector3.FORWARD.rotated(Vector3.UP,angle)*rng.randf_range(51,89)
-		if market:
-			pos *= 1.35
-		pos.y = rng.randf_range(-13,3)
-		var w := rng.randf_range(9,20)
-		_bluff(sky,pos,w,i%3==0)
-		for k in range(6):
-			var at := pos+Vector3(cos(k*2.4)*0.33,0.018,sin(k*2.4)*0.33)*w
-			_pines(sky,at,rng.randf_range(2.9,6.5))
-	if not market:
-		var isle := Vector3(18,1.28,-25)
-		_bluff(sky,isle,13.2,true)
-		for i in range(6):
-			_pines(sky,isle+Vector3(-4.5+i*1.67,0.25,-1.3-2*cos(1.12*i)),3.16+1.12*cos(i*2.27))
-		var mill := S.joint(parent,isle+Vector3(0,2.87,1.6),"Windward mill")
-		mill.scale = Vector3.ONE*2.39
-		mill.rotation.y = -0.21
-		var sails := piece(mill,"mill")
-		var spin := sails.create_tween().set_loops()
-		spin.tween_property(sails,"rotation:z",TAU,10.0).from(0.0)
+	var clouds := S.joint(parent,Vector3.ZERO,"Skyline")
 	for i in range(54):
 		var at := Vector3.FORWARD.rotated(Vector3.UP,i*2.39)*rng.randf_range(37,115)
 		at.y = rng.randf_range(-21,-5) if i%4 else rng.randf_range(11,25)
@@ -105,7 +57,7 @@ static func sky(parent: Node3D,rng: RandomNumberGenerator,market: bool) -> void:
 		for j in range(-2,3):
 			var crest := (3.0-absf(j))*rng.randf_range(0.82,1.72)
 			var p := at+Vector3(j*3.1,crest*0.36,rng.randf_range(-1,1))*span
-			S.shape(sky,"rock",p,Vector3(8,crest+2,6)*span,"fff9ee")
+			S.shape(clouds,"rock",p,Vector3(8,crest+2,6)*span,"fff9ee")
 	for i in range(3):
 		var at: Vector3 = [Vector3(-12,4.7,-32),Vector3(10,3,-54),Vector3(38,5,-4)][i]
 		if market:
@@ -124,7 +76,7 @@ static func sky(parent: Node3D,rng: RandomNumberGenerator,market: bool) -> void:
 		var bob := balloon.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 		bob.tween_property(balloon,"position:y",at.y+1.36,4.3+i)
 		bob.tween_property(balloon,"position:y",at.y,4.3+i)
-	S.batch(sky,false)
+	S.batch(clouds,false)
 
 static func tree(root: Node3D,n: int) -> void:
 	var palette: Array = [["207861","48aa59","88ca51"],["be483a","ea6b37","ffac34"],["196d69","2c9367","83bf4d"]][n%3]
@@ -181,19 +133,12 @@ static func crop(root: Node3D,stage: int,id: String) -> void:
 	S.box(root,Vector3.UP*0.023,Vector3(0.97,0.047,0.97),BARK)
 	for i in range(3):
 		S.box(root,Vector3(i*0.31-0.31,0.058,0),Vector3(0.235,0.09,0.94),EARTH)
+	if id!="seed":
+		preload("res://islands/botany.gd").grow(root,stage,id)
+		return
+	for i in range(3):
 		for j in range(3):
 			var p := Vector3(i*0.31-0.31,0.07,j*0.31-0.31)
-			if id!="seed":
-				var carrot := id=="carrot_seed"
-				var growth := 0.17+stage*0.105
-				if stage>=2:
-					var scale := Vector3(0.21,0.39,0.22) if carrot else Vector3(0.28,0.22,0.28)
-					S.shape(root,"rock",p+Vector3.UP*0.05,scale*(1.0 if stage==3 else 0.64),"ff8529" if carrot else "e6b357")
-				for d in [-1,1]:
-					S.box(root,p+Vector3(0.07*d,growth*0.6,0),Vector3(0.091 if carrot else 0.15,growth,0.13),"84d84c" if d<0 else "3c9a54",Vector3(0,0,d*23))
-				if stage==3 and not carrot:
-					S.box(root,p+Vector3.UP*growth,Vector3.ONE*0.103,"fff7d1")
-				continue
 			var h := 0.18+stage*0.22+0.09*cos(3*i+j)
 			var tint := "ffb62d" if stage==3 else "569344"
 			S.box(root,p+Vector3.UP*h*0.5,Vector3(0.054,h,0.054),tint)

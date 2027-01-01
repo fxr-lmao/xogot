@@ -33,21 +33,21 @@ static func shape(parent: Node, form: String, pos: Vector3, size: Vector3, color
 				ball.rings = 10 if form == "oval" else 4
 				mesh = ball
 			_:
-				var tube := CylinderMesh.new()
-				tube.height = 1.0
-				tube.top_radius = 0.5
-				tube.bottom_radius = 0.5
-				tube.radial_segments = 20
-				tube.rings = 1
+				var cylinder := CylinderMesh.new()
+				cylinder.height = 1.0
+				cylinder.top_radius = 0.5
+				cylinder.bottom_radius = 0.5
+				cylinder.radial_segments = 20
+				cylinder.rings = 1
 				if form == "pine":
-					tube.radial_segments = 8
-					tube.top_radius = 0.015
+					cylinder.radial_segments = 8
+					cylinder.top_radius = 0.015
 				if form == "cliff":
-					tube.radial_segments = 9
-					tube.bottom_radius = 0.29
+					cylinder.radial_segments = 9
+					cylinder.bottom_radius = 0.29
 				if form == "hex":
-					tube.radial_segments = 6
-				mesh = tube
+					cylinder.radial_segments = 6
+				mesh = cylinder
 		meshes[form] = mesh
 	var part := MeshInstance3D.new()
 	part.mesh = meshes[form]

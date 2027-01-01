@@ -362,7 +362,7 @@ func _text(center: Vector2, value: String, px: int, color: Color = ICE) -> void:
 func _star(center: Vector2, r: float) -> void:
 	var polygon := PackedVector2Array()
 	for i in range(10):
-		polygon.append(center+Vector2.UP.rotated(i*PI/5)*r*(1 if i%2==0 else 0.51))
+		polygon.append(center+Vector2.UP.rotated(i*PI/5)*r*(1.0 if i%2==0 else 0.51))
 	draw_colored_polygon(polygon,GOLD)
 	draw_polyline(PackedVector2Array([polygon[8],polygon[9],polygon[0]]),Color("fffbb0"),2.4,true)
 
@@ -692,8 +692,8 @@ func _mining_hud() -> void:
 	var bag = factory.account.bag
 	var focus = site.nearest
 	var c: Vector2 = centers.strike
-	var ready: bool = focus!=null and not bag.full()
-	_strike_button(ready,site.phase,"MINE")
+	var can_act: bool = focus!=null and not bag.full()
+	_strike_button(can_act,site.phase,"MINE")
 	var center := Vector2(size.x*0.5,size.y-66)
 	if focus:
 		var ore: Array = Kit.ORES[focus.kind]
@@ -720,7 +720,7 @@ func _mining_hud() -> void:
 	if bag.full() and toast_time<=0:
 		_board(_full_rect(),DARK,GOLD,18)
 		_text(_full_rect().get_center(),bag.storage_hint(),18,GOLD)
-	elif ready and bag.mined==0 and site.phase<0 and toast_time<=0:
+	elif can_act and bag.mined==0 and site.phase<0 and toast_time<=0:
 		_plate(c-Vector2(40,96),207,40,DARK)
 		_text(c-Vector2(40,96),"Hold to swing",18,MINT)
 
@@ -789,7 +789,7 @@ func _draw_bag() -> void:
 		_text(p+Vector2(316+49*i,376),str(truck.stock[i]),15,ICE)
 	var status := "Dispatch adds %d× the ore sale price"%account.freight_multiplier()
 	var send := "Send truck"
-	var ready: bool = truck.size()>0 and truck.state==truck.LOADING and account.rate()>0
+	var can_act: bool = truck.size()>0 and truck.state==truck.LOADING and account.rate()>0
 	match truck.state:
 		truck.OUTBOUND: send = "Arrives in %ds"%ceili(truck.remaining)
 		truck.UNLOADING: send = "Processing"
@@ -803,8 +803,8 @@ func _draw_bag() -> void:
 					bonus += truck.stock[i]*bag.price(i,account.rate())*account.freight_multiplier()
 				status = "Truck bonus   ×%d    +%s"%[account.freight_multiplier(),Economy.money(bonus)]
 	draw_string(face,p+Vector2(55,423),status,HORIZONTAL_ALIGNMENT_LEFT,-1,17,MINT)
-	_board(buttons.send,MINT if ready else off,Color.TRANSPARENT,15,0)
-	_text(buttons.send.get_center(),send,18,DARK if ready else ICE)
+	_board(buttons.send,MINT if can_act else off,Color.TRANSPARENT,15,0)
+	_text(buttons.send.get_center(),send,18,DARK if can_act else ICE)
 	_upgrade_card(buttons.pick,bag.tool,Kit.PICK_COST,["Steel pick","Gold pick","Prism pick"],true)
 	var bags := []
 	for capacity in Kit.CAPACITY:
@@ -835,16 +835,16 @@ func _upgrade_card(panel: Rect2, level: int, prices: Array, names: Array, pick :
 	_text(at,tip,17,Color("c0d0e1"))
 	_text(at+Vector2(0,36),status,16,accent)
 
-func _strike_button(ready: bool, phase: float, label: String) -> void:
+func _strike_button(can_act: bool, phase: float, label: String) -> void:
 	var bag = factory.account.bag
 	var c: Vector2 = centers.strike
 	var tint := Color(Kit.METAL[bag.tool])
-	_button(c,60,Color("173951ed") if ready else DARK)
-	draw_arc(c,57,0,TAU,64,MINT if ready else EDGE,3,true)
+	_button(c,60,Color("173951ed") if can_act else DARK)
+	draw_arc(c,57,0,TAU,64,MINT if can_act else EDGE,3,true)
 	if phase>=0:
 		draw_arc(c,62,-PI/2,TAU*phase-PI/2,54,GOLD,5,true)
 	_pick(c-Vector2(0,10),25,tint)
-	_text(c+Vector2(0,26),label,17,MINT if ready else ICE)
+	_text(c+Vector2(0,26),label,17,MINT if can_act else ICE)
 
 func _boss_cards() -> Dictionary:
 	var p := size*0.5-Vector2(332,240)
@@ -888,8 +888,8 @@ func _combat_hud() -> void:
 	var fight = factory.arena
 	if fight.hurt>0:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(1.0,0.16,0.16,fight.hurt*0.16))
-	var ready: bool = fight.gap()<=fight.REACH
-	_strike_button(ready,fight.strike,"HIT")
+	var can_act: bool = fight.gap()<=fight.REACH
+	_strike_button(can_act,fight.strike,"HIT")
 	var p := Vector2(size.x*0.5,126)
 	_board(Rect2(p-Vector2(247,34),Vector2(494,62)),DARK,Color("ffffff55"),17,1)
 	var health := "%s    %d / %d"%[fight.TITLES[fight.index],fight.health,fight.HP[fight.index]]
@@ -899,7 +899,7 @@ func _combat_hud() -> void:
 	draw_rect(Rect2(p+Vector2(-221,6),Vector2(442*fraction,12)),Color("ff687e"))
 	var foot := Vector2(size.x*0.5,size.y-67)
 	_board(Rect2(foot-Vector2(195,42),Vector2(390,84)),DARK,MINT,19,1)
-	var hint := "Hold HIT to swing" if ready else "Move closer to hit"
+	var hint := "Hold HIT to swing" if can_act else "Move closer to hit"
 	if fight.state==fight.WINDUP or fight.state==fight.DASH:
 		hint = "Dodge the charge!" if fight.rush else "Jump as the rings meet!"
 	_text(foot-Vector2(0,16),hint,19,GOLD if fight.state==fight.WINDUP else ICE)
